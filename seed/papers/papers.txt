@@ -1,0 +1,6 @@
+# Demo seed papers (arXiv, open access). seed script ingests all PDFs in this dir.
+2301.02897  Catalytic action of 2D layered materials (WS2, MoS2) on hydrogen sorption of MgH2
+2307.12240  High Entropy Alloy catalytic action on MgH2 hydrogen storage materials
+1902.05277  Ti4+ substituted magnesium hydride (DFT: formation enthalpy, H site energy)
+# Demo notes: both experimental papers quote pristine MgH2 onset 376 C (corroboration edge);
+# desorption enthalpy 74 vs ~76 kJ/mol; DFT formation enthalpy vs experimental -> contradiction candidates.
