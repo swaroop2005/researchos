@@ -1,0 +1,5 @@
+properties:
+  desorption_enthalpy: { unit: kJ/mol_H2 }
+  desorption_onset_T: { unit: degC }
+  gravimetric_capacity: { unit: wt% }
+  substitution_energy: { unit: eV }
