@@ -1,44 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { ChangeEvent, useEffect, useState } from "react";
 
-const surfaces = [
-  ["Literature", "Papers and verified claims"],
-  ["Knowledge Graph", "Evidence-connected concepts"],
-  ["Hypotheses", "Claims for and against"],
-  ["Experiment Planner", "Run and compare results"],
-  ["Research Replay", "Rebuild project reasoning"],
-] as const;
+const projectId = "00000000-0000-0000-0000-000000000010";
+const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const surfaces = [["Literature", "Papers and verified claims"], ["Knowledge Graph", "Evidence-connected concepts"], ["Hypotheses", "Claims for and against"], ["Experiment Planner", "Run and compare results"], ["Research Replay", "Rebuild project reasoning"]] as const;
+type Source = { id: string; title: string; pdf_status: string; chunk_count: number };
+type SourceDetail = { source: Source; chunks: { id: string; ordinal: number; text: string }[] };
 
 export default function ResearchOS() {
-  const [active, setActive] = useState<(typeof surfaces)[number][0]>("Literature");
+  const [active, setActive] = useState<(typeof surfaces)[number][0]>("Literature"); const [sources, setSources] = useState<Source[]>([]); const [selected, setSelected] = useState<SourceDetail | null>(null); const [busy, setBusy] = useState(false); const [arxivId, setArxivId] = useState("");
+  const refresh = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}/sources`); if (response.ok) setSources((await response.json()).sources); };
+  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 4000); return () => window.clearInterval(timer); }, []);
+  const openSource = async (sourceId: string) => { const response = await fetch(`${api}/api/v1/projects/${projectId}/sources/${sourceId}`); if (response.ok) setSelected(await response.json()); };
+  const upload = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; setBusy(true); const body = new FormData(); body.append("file", file); body.append("title", file.name.replace(/\.pdf$/i, "")); await fetch(`${api}/api/v1/projects/${projectId}/sources/upload`, { method: "POST", body }); await refresh(); setBusy(false); };
+  const importArxiv = async () => { if (!arxivId) return; setBusy(true); await fetch(`${api}/api/v1/projects/${projectId}/sources/arxiv`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ arxiv_id: arxivId }) }); setArxivId(""); await refresh(); setBusy(false); };
   const detail = surfaces.find(([name]) => name === active)?.[1];
-
-  return (
-    <main className="shell">
-      <aside className="rail">
-        <div className="brand"><span className="brand-mark">R</span><span>ResearchOS</span></div>
-        <p className="project-label">DEMO PROJECT</p>
-        <h2>Hydrogen storage</h2>
-        <nav aria-label="Research surfaces">
-          {surfaces.map(([name, hint], index) => (
-            <button className={active === name ? "nav-item active" : "nav-item"} key={name} onClick={() => setActive(name)}>
-              <span className="nav-number">0{index + 1}</span><span><b>{name}</b><small>{hint}</small></span>
-            </button>
-          ))}
-        </nav>
-        <div className="rail-foot">AI proposes<br />You verify</div>
-      </aside>
-      <section className="workspace">
-        <header><div><p className="eyebrow">PROJECT / HYDROGEN STORAGE</p><h1>{active}</h1><p>{detail}</p></div><span className="status"><i /> System ready</span></header>
-        <div className="empty-state">
-          <div className="empty-icon">{active === "Literature" ? "⌁" : active === "Knowledge Graph" ? "◌" : active === "Hypotheses" ? "✦" : active === "Experiment Planner" ? "⌘" : "↺"}</div>
-          <p className="eyebrow">M0 / SHELL READY</p>
-          <h2>{active === "Literature" ? "Your library begins with evidence." : `${active} is connected, not separate.`}</h2>
-          <p>{active === "Literature" ? "Upload a PDF or fetch an arXiv paper. Claims will appear beside the exact passages that support them." : "This surface will render from the same project record as the literature, claims, graph, plans, and events."}</p>
-          {active === "Literature" && <button className="primary" disabled>Upload papers <span>coming in M1</span></button>}
-        </div>
-      </section>
-    </main>
-  );
+  return <main className="shell"><aside className="rail"><div className="brand"><span className="brand-mark">R</span><span>ResearchOS</span></div><p className="project-label">DEMO PROJECT</p><h2>Hydrogen storage</h2><nav>{surfaces.map(([name, hint], index) => <button className={active === name ? "nav-item active" : "nav-item"} key={name} onClick={() => setActive(name)}><span className="nav-number">0{index + 1}</span><span><b>{name}</b><small>{hint}</small></span></button>)}</nav><div className="rail-foot">AI proposes<br />You verify</div></aside><section className="workspace"><header><div><p className="eyebrow">PROJECT / HYDROGEN STORAGE</p><h1>{active}</h1><p>{detail}</p></div><span className="status"><i /> System ready</span></header>{active === "Literature" ? <section className="literature"><div className="library"><div className="library-tools"><label className="upload">{busy ? "Working…" : "Upload PDF"}<input type="file" accept="application/pdf" onChange={upload} disabled={busy} /></label><div className="arxiv"><input value={arxivId} placeholder="arXiv ID" onChange={(event) => setArxivId(event.target.value)} /><button onClick={importArxiv} disabled={busy || !arxivId}>Fetch</button></div></div><p className="count">{sources.length} papers in library</p>{sources.length === 0 ? <p className="library-empty">Run <code>make seed</code> or upload a paper to begin.</p> : <ul>{sources.map((source) => <li key={source.id}><button onClick={() => void openSource(source.id)} className={selected?.source.id === source.id ? "source selected" : "source"}><span className={`dot ${source.pdf_status}`} /><span><b>{source.title}</b><small>{source.chunk_count} chunks · {source.pdf_status}</small></span></button></li>)}</ul>}</div><div className="reader">{selected ? <><div className="reader-title"><div><p className="eyebrow">SOURCE READER</p><h2>{selected.source.title}</h2></div><span className="status">{selected.chunks.length} chunks</span></div><iframe title="Source PDF" src={`${api}/api/v1/projects/${projectId}/sources/${selected.source.id}/file`} /><article>{selected.chunks.map((chunk) => <p key={chunk.id}><small>Chunk {chunk.ordinal + 1}</small>{chunk.text}</p>)}</article></> : <div className="reader-empty"><div className="empty-icon">⌁</div><h2>Read papers with their evidence beside them.</h2><p>Select a library source. M2 adds claim cards and source-span highlights here.</p></div>}</div></section> : <div className="empty-state"><div className="empty-icon">{active === "Knowledge Graph" ? "◌" : active === "Hypotheses" ? "✦" : active === "Experiment Planner" ? "⌘" : "↺"}</div><p className="eyebrow">CONNECTED SURFACE</p><h2>{active} is connected, not separate.</h2><p>This surface will render from the same project record as literature, claims, graph, plans, and events.</p></div>}</section></main>;
 }
