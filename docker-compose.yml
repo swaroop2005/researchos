@@ -5,7 +5,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-researchos}
       POSTGRES_USER: ${POSTGRES_USER:-researchos}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-researchos}
-    ports: ["5432:5432"]
+    ports: ["5433:5432"]
     volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
