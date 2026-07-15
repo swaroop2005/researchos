@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from server.api.routers.sources import router as sources_router
 from server.api.routers.claims import router as claims_router
+from server.api.routers.stream import router as stream_router
 from server.infra.config import settings
 
 
@@ -17,6 +18,7 @@ app = FastAPI(title="ResearchOS API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(sources_router)
 app.include_router(claims_router)
+app.include_router(stream_router)
 
 
 @app.get("/health", tags=["system"])
