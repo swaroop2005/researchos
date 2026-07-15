@@ -1,0 +1,107 @@
+import json
+import re
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from pint import UnitRegistry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from server.domain.sources.service import DEV_USER_ID, emit_event
+
+NUMBER = re.compile(r"(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?:±\s*(?P<uncertainty>\d+(?:\.\d+)?))?\s*(?P<unit>kJ\s*(?:mol[−-]?1|/mol(?:_H2)?|mol-1\s*H2)|eV|wt\s*%|°C|degC)", re.IGNORECASE)
+UNITS = UnitRegistry()
+UNITS.define("mol_H2 = mole")
+
+
+@dataclass(frozen=True)
+class NumericParse:
+    value: float
+    unit: str
+    uncertainty: float | None
+
+
+def parse_numeric_quote(quote: str) -> NumericParse | None:
+    match = NUMBER.search(quote)
+    if not match:
+        return None
+    raw_unit = re.sub(r"\s+", "", match.group("unit").lower()).replace("−", "-")
+    unit = "kJ/mol_H2" if raw_unit.startswith("kj") else "degC" if raw_unit in {"°c", "degc"} else "wt%" if raw_unit.startswith("wt") else "eV"
+    value = float(match.group("value"))
+    pint_unit = {"kJ/mol_H2": "kilojoule / mol_H2", "degC": "degC", "wt%": "percent", "eV": "electron_volt"}[unit]
+    UNITS.Quantity(value, pint_unit)  # deterministic parse; invalid units never enter the record.
+    return NumericParse(value, unit, float(match.group("uncertainty")) if match.group("uncertainty") else None)
+
+
+def convert_energy(value: float, unit: str, target_unit: str) -> float:
+    """Explicit per-H2 conversion; Pint normalizes the molar quantity first."""
+    if unit == target_unit:
+        return value
+    if unit == "kJ/mol_H2" and target_unit == "eV":
+        joules_per_mol = UNITS.Quantity(value, "kilojoule / mol_H2").to("joule / mole").magnitude
+        avogadro = UNITS.Quantity(1, UNITS.avogadro_constant).to("1 / mole").magnitude
+        electron_volt = UNITS.Quantity(1, "electron_volt").to("joule").magnitude
+        return joules_per_mol / avogadro / electron_volt
+    if unit == "eV" and target_unit == "kJ/mol_H2":
+        joules_per_particle = UNITS.Quantity(value, "electron_volt").to("joule").magnitude
+        avogadro = UNITS.Quantity(1, UNITS.avogadro_constant).to("1 / mole").magnitude
+        return joules_per_particle * avogadro / 1000
+    raise ValueError(f"Cannot convert {unit} to {target_unit}")
+
+
+def validate_span(chunk_text: str, quote: str) -> bool:
+    return bool(quote and quote in chunk_text)
+
+
+async def create_trace(session: AsyncSession, project_id: str, agent: str, task: str, prompt_version: str, model: str, tier: str, output: dict[str, Any], validation: dict[str, Any], latency_ms: int | None = None, tokens_in: int | None = None, tokens_out: int | None = None) -> str:
+    trace_id = str(uuid.uuid4())
+    await session.execute(text("""insert into traces (id, project_id, agent, task, prompt_version, model, tier, context_manifest, output, validation, latency_ms, tokens_in, tokens_out)
+        values (cast(:id as uuid), cast(:project_id as uuid), :agent, :task, :prompt_version, :model, :tier, '{}'::jsonb, cast(:output as jsonb), cast(:validation as jsonb), :latency_ms, :tokens_in, :tokens_out)"""), {"id": trace_id, "project_id": project_id, "agent": agent, "task": task, "prompt_version": prompt_version, "model": model, "tier": tier, "output": json.dumps(output), "validation": json.dumps(validation), "latency_ms": latency_ms, "tokens_in": tokens_in, "tokens_out": tokens_out})
+    return trace_id
+
+
+async def create_agent_claim(session: AsyncSession, project_id: str, source_id: str, chunk_id: str, candidate: dict[str, Any], trace_id: str) -> str:
+    chunk = (await session.execute(text("select text from chunks where id = cast(:id as uuid) and project_id = cast(:project_id as uuid)"), {"id": chunk_id, "project_id": project_id})).mappings().first()
+    if not chunk:
+        raise ValueError("Claim references a missing chunk")
+    span = candidate.get("supporting_span") or {}
+    quote = str(span.get("quote", ""))
+    span_valid = validate_span(chunk["text"], quote)
+    fields = dict(candidate.get("fields") or {})
+    flags = list(fields.get("flags") or [])
+    numeric = parse_numeric_quote(quote)
+    if candidate.get("claim_type") == "measurement" and numeric:
+        claimed_value, claimed_unit = fields.get("value"), fields.get("unit")
+        if claimed_value is not None and (float(claimed_value) != numeric.value or claimed_unit != numeric.unit):
+            flags.append("numeric_mismatch")
+        fields.update({"value": numeric.value, "unit": numeric.unit, "uncertainty": numeric.uncertainty})
+    if not span_valid:
+        flags.append("span_invalid")
+    fields["flags"] = flags
+    fields["entailment_status"] = "unchecked"
+    claim_id = str(uuid.uuid4())
+    status = "proposed" if span_valid else "flagged"
+    offsets = {"chunk_id": chunk_id, "start": chunk["text"].find(quote), "end": chunk["text"].find(quote) + len(quote), "quote": quote}
+    await session.execute(text("""insert into claims (id, project_id, source_id, chunk_id, claim_type, text, fields, supporting_span, confidence, status, trace_id, created_by)
+       values (cast(:id as uuid), cast(:project_id as uuid), cast(:source_id as uuid), cast(:chunk_id as uuid), :claim_type, :claim_text, cast(:fields as jsonb), cast(:span as jsonb), :confidence, :status, cast(:trace_id as uuid), 'agent:extractor')"""), {"id": claim_id, "project_id": project_id, "source_id": source_id, "chunk_id": chunk_id, "claim_type": candidate.get("claim_type", "finding"), "claim_text": candidate.get("text", quote), "fields": json.dumps(fields), "span": json.dumps(offsets), "confidence": candidate.get("confidence", 0.5), "status": status, "trace_id": trace_id})
+    await emit_event(session, project_id, "claim.created", "agent:extractor", "claim", claim_id, {"status": status, "source_id": source_id})
+    return claim_id
+
+
+async def transition_claim(session: AsyncSession, project_id: str, claim_id: str, action: str, edits: dict[str, Any] | None = None) -> dict[str, Any]:
+    claim = (await session.execute(text("select id::text, status, fields, supporting_span from claims where id = cast(:id as uuid) and project_id = cast(:project_id as uuid) for update"), {"id": claim_id, "project_id": project_id})).mappings().first()
+    if not claim:
+        raise LookupError("Claim not found")
+    if action == "verify" and claim["status"] != "proposed":
+        raise ValueError("CLAIM_NOT_PROPOSED")
+    fields = dict(claim["fields"] or {})
+    fields.update((edits or {}).get("fields") or {})
+    status = "verified" if action == "verify" else "rejected" if action == "reject" else claim["status"]
+    claim_text = (edits or {}).get("text") or None
+    await session.execute(text("""update claims set status=:status, fields=cast(:fields as jsonb), extracted_form=case when :has_edits then jsonb_build_object('fields', claims.fields) else extracted_form end,
+      text=coalesce(:claim_text, text), verified_by=case when :status='verified' then cast(:user_id as uuid) else verified_by end, verified_at=case when :status='verified' then now() else verified_at end where id=cast(:id as uuid)"""), {"status": status, "fields": json.dumps(fields), "has_edits": bool(edits), "claim_text": claim_text, "user_id": DEV_USER_ID, "id": claim_id})
+    event_type = f"claim.{status}" if action != "edit" else "claim.updated"
+    await emit_event(session, project_id, event_type, f"user:{DEV_USER_ID}", "claim", claim_id, {"edits": bool(edits)})
+    await session.commit()
+    return {"id": claim_id, "status": status, "fields": fields}

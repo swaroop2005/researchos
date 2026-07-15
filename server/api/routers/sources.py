@@ -1,4 +1,3 @@
-import asyncio
 import re
 import xml.etree.ElementTree as element_tree
 from pathlib import Path
