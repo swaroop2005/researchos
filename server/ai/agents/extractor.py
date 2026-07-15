@@ -1,4 +1,5 @@
 import asyncio
+import time
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,7 @@ async def extract_source(project_id: str, source_id: str, job_id: str, semaphore
 
 
 async def run_extraction(project_id: str, source_ids: list[str], job_id: str) -> None:
+    started = time.perf_counter()
     try:
         async with SessionLocal() as session:
             await session.execute(text("update agent_jobs set status='running', attempts=attempts+1 where id=cast(:id as uuid)"), {"id": job_id})
@@ -61,7 +63,7 @@ async def run_extraction(project_id: str, source_ids: list[str], job_id: str) ->
         counts = await asyncio.gather(*(extract_source(project_id, source_id, job_id, semaphore) for source_id in source_ids))
         async with SessionLocal() as session:
             await session.execute(text("update agent_jobs set status='completed' where id=cast(:id as uuid)"), {"id": job_id})
-            await emit_event(session, project_id, "job.status", "agent:extractor", "agent_job", job_id, {"status": "completed", "claims": sum(counts)})
+            await emit_event(session, project_id, "job.status", "agent:extractor", "agent_job", job_id, {"status": "completed", "claims": sum(counts), "wall_seconds": round(time.perf_counter() - started, 3)})
             await session.commit()
         asyncio.create_task(run_entailment(project_id, job_id))
     except Exception as error:

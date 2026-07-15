@@ -34,6 +34,15 @@ async def create_job(project_id: str, payload: ExtractionRequest, background_tas
     return {"job_id": job_id, "status": "queued"}
 
 
+@router.get("/jobs/{job_id}")
+async def get_job(project_id: str, job_id: str, session: AsyncSession = Depends(get_session)) -> dict:
+    row = (await session.execute(text("""select id::text, agent, focus, status, attempts, trace_id::text, error, created_at
+        from agent_jobs where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)"""), {"id": job_id, "project_id": project_id})).mappings().first()
+    if not row:
+        raise HTTPException(404, "Job not found")
+    return dict(row)
+
+
 @router.get("/claims")
 async def list_claims(project_id: str, source_id: str | None = None, session: AsyncSession = Depends(get_session)) -> dict:
     rows = (await session.execute(text("""select c.id::text, c.source_id::text, c.chunk_id::text, c.claim_type, c.text, c.fields, c.supporting_span, c.confidence, c.status, c.trace_id::text
