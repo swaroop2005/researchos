@@ -11,4 +11,4 @@
 
 - The compute worker intentionally has no checkout bind mount. Its image computes and retains pack-scoped MACE chemical potentials at build time; source changes to compute code therefore require rebuilding that service.
 - The default worker consumes `default` and the MACE image consumes `compute`. This prevents non-physics workers from claiming runs when their dependencies do not include ASE/MACE.
-- MACE remains pinned to the medium model. The compute worker requests four Torch/BLAS CPU threads and logs the effective Torch setting; if this does not meet the single-dopant budget on the demo host, model-fidelity fallback requires product-owner approval.
+- MACE remains pinned to the medium model. The compute worker requests eight Torch/BLAS CPU threads, reuses its loaded calculator, and caches an exactly matching relaxed host energy by supercell and force tolerance. It logs all cache use; model-fidelity fallback still requires product-owner approval.

@@ -66,9 +66,9 @@ services:
       DATABASE_URL: postgresql+asyncpg://researchos:researchos@postgres:5432/researchos
       REDIS_URL: redis://redis:6379/0
       WORKER_QUEUE: compute
-      COMPUTE_TORCH_THREADS: "4"
-      OMP_NUM_THREADS: "4"
-      MKL_NUM_THREADS: "4"
+      COMPUTE_TORCH_THREADS: "8"
+      OMP_NUM_THREADS: "8"
+      MKL_NUM_THREADS: "8"
     command: python -m server.workers.main
     depends_on:
       redis: { condition: service_healthy }
