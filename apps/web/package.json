@@ -14,10 +14,12 @@
     "next": "15.1.6",
     "pdfjs-dist": "^4.10.38",
     "react": "19.0.0",
-    "react-dom": "19.0.0"
-    ,"sigma": "^3.0.1"
+    "react-dom": "19.0.0",
+    "recharts": "2.15.1",
+    "sigma": "^3.0.1"
   },
   "devDependencies": {
+    "@types/lodash": "^4.17.24",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",

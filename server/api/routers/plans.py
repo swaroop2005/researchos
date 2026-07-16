@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.domain.plans.service import create_plan, run_plan_fill, update_plan
+from server.domain.results.service import comparison_data, run_interpretation
 from server.domain.runs.service import create_run
 from server.domain.sources.service import DEV_USER_ID, emit_event
 from server.infra.db import get_session
@@ -76,3 +77,25 @@ async def runs(project_id: str, plan_id: str, session: AsyncSession = Depends(ge
 async def results(project_id: str, run_id: str, session: AsyncSession = Depends(get_session)) -> dict:
     rows = (await session.execute(text("select id::text, value, unit, uncertainty, conditions, fidelity, ext from results where project_id=cast(:project_id as uuid) and run_id=cast(:run_id as uuid)"), {"project_id": project_id, "run_id": run_id})).mappings().all()
     return {"results": [dict(row) for row in rows]}
+
+
+@router.get("/plans/{plan_id}/comparison")
+async def comparison(project_id: str, plan_id: str, run_id: str | None = None, session: AsyncSession = Depends(get_session)) -> dict:
+    try:
+        return await comparison_data(session, project_id, plan_id, run_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.post("/plans/{plan_id}/interpret", status_code=202)
+async def interpret(project_id: str, plan_id: str, background_tasks: BackgroundTasks, session: AsyncSession = Depends(get_session)) -> dict:
+    exists = await session.scalar(text("select count(*) from experiment_plans where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)"), {"id": plan_id, "project_id": project_id})
+    if not exists:
+        raise HTTPException(404, "Plan not found")
+    job_id = str(uuid.uuid4())
+    await session.execute(text("""insert into agent_jobs (id, project_id, agent, focus) values
+      (cast(:id as uuid), cast(:project_id as uuid), 'analyst', cast(:focus as jsonb))"""), {"id": job_id, "project_id": project_id, "focus": json.dumps({"plan_id": plan_id})})
+    await emit_event(session, project_id, "job.status", f"user:{DEV_USER_ID}", "agent_job", job_id, {"status": "queued"})
+    await session.commit()
+    background_tasks.add_task(run_interpretation, project_id, plan_id, job_id)
+    return {"job_id": job_id, "status": "queued"}

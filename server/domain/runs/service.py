@@ -19,7 +19,11 @@ def parameter_map(parameters: list[dict[str, Any]]) -> dict[str, Any]:
 
 def result_ext(item: dict[str, Any], *, is_mock: bool) -> dict[str, Any]:
     """Keep demonstration-only provenance out of physical MACE results."""
-    ext = {"dopant": item["dopant"]}
+    ext = {
+        "dopant": item["dopant"],
+        "material": f"MgH2+{item['dopant']}",
+        "property": "substitution_energy",
+    }
     if is_mock:
         ext["watermark"] = "MOCK — NOT PHYSICAL"
     return ext
@@ -92,8 +96,15 @@ async def execute_run(project_id: str, run_id: str) -> None:
             for line in logs:
                 await emit_event(session, project_id, "run.log", "system", "run", run_id, {"lines": [line]})
             for item in parsed:
-                await session.execute(text("""insert into results (project_id, run_id, value, unit, conditions, fidelity, ext)
-                  values (cast(:project_id as uuid), cast(:run_id as uuid), :value, :unit, '{}'::jsonb, :fidelity, cast(:ext as jsonb))"""), {"project_id": project_id, "run_id": run_id, "value": item["value"], "unit": item["unit"], "fidelity": item["fidelity"], "ext": json.dumps(result_ext(item, is_mock=is_mock))})
+                from server.domain.graph.service import entity
+
+                ext = result_ext(item, is_mock=is_mock)
+                material_id, _ = await entity(session, project_id, "Material", ext["material"])
+                property_id, _ = await entity(session, project_id, "Property", ext["property"])
+                result_id = str(uuid.uuid4())
+                await session.execute(text("""insert into results (id, project_id, run_id, entity_id, property_id, value, unit, conditions, fidelity, ext)
+                  values (cast(:id as uuid), cast(:project_id as uuid), cast(:run_id as uuid), cast(:entity_id as uuid), cast(:property_id as uuid), :value, :unit, '{}'::jsonb, :fidelity, cast(:ext as jsonb))"""), {"id": result_id, "project_id": project_id, "run_id": run_id, "entity_id": material_id, "property_id": property_id, "value": item["value"], "unit": item["unit"], "fidelity": item["fidelity"], "ext": json.dumps(ext)})
+                await emit_event(session, project_id, "result.created", "system", "result", result_id, {"run_id": run_id, "property": ext["property"], "fidelity": item["fidelity"]})
             await session.execute(text("update runs set status='completed', finished_at=now() where id=cast(:id as uuid)"), {"id": run_id})
             await emit_event(session, project_id, "run.completed", "system", "run", run_id, completion_payload(len(parsed), is_mock=is_mock))
             await session.commit()
