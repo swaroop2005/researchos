@@ -86,6 +86,9 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
     await session.execute(text("""insert into claims (id, project_id, source_id, chunk_id, claim_type, text, fields, supporting_span, confidence, status, trace_id, created_by)
        values (cast(:id as uuid), cast(:project_id as uuid), cast(:source_id as uuid), cast(:chunk_id as uuid), :claim_type, :claim_text, cast(:fields as jsonb), cast(:span as jsonb), :confidence, :status, cast(:trace_id as uuid), 'agent:extractor')"""), {"id": claim_id, "project_id": project_id, "source_id": source_id, "chunk_id": chunk_id, "claim_type": candidate.get("claim_type", "finding"), "claim_text": candidate.get("text", quote), "fields": json.dumps(fields), "span": json.dumps(offsets), "confidence": candidate.get("confidence", 0.5), "status": status, "trace_id": trace_id})
     await emit_event(session, project_id, "claim.created", "agent:extractor", "claim", claim_id, {"status": status, "source_id": source_id})
+    if span_valid:
+        from server.domain.graph.service import materialize_claim
+        await materialize_claim(session, project_id, claim_id)
     return claim_id
 
 
@@ -103,5 +106,8 @@ async def transition_claim(session: AsyncSession, project_id: str, claim_id: str
       text=coalesce(:claim_text, text), verified_by=case when :status='verified' then cast(:user_id as uuid) else verified_by end, verified_at=case when :status='verified' then now() else verified_at end where id=cast(:id as uuid)"""), {"status": status, "fields": json.dumps(fields), "has_edits": bool(edits), "claim_text": claim_text, "user_id": DEV_USER_ID, "id": claim_id})
     event_type = f"claim.{status}" if action != "edit" else "claim.updated"
     await emit_event(session, project_id, event_type, f"user:{DEV_USER_ID}", "claim", claim_id, {"edits": bool(edits)})
+    if action in {"verify", "edit"}:
+        from server.domain.graph.service import materialize_claim
+        await materialize_claim(session, project_id, claim_id)
     await session.commit()
     return {"id": claim_id, "status": status, "fields": fields}

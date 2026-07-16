@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from server.api.routers.sources import router as sources_router
 from server.api.routers.claims import router as claims_router
 from server.api.routers.stream import router as stream_router
+from server.api.routers.graph import router as graph_router
 from server.infra.config import settings
 
 
@@ -19,6 +20,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allo
 app.include_router(sources_router)
 app.include_router(claims_router)
 app.include_router(stream_router)
+app.include_router(graph_router)
 
 
 @app.get("/health", tags=["system"])
