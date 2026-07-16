@@ -62,6 +62,8 @@ async def run_hypothesis_draft(project_id: str, job_id: str, entity_ids: list[st
             context = "GRAPH REGION: " + json.dumps({"entity_ids": entity_ids}) + "\nVERIFIED CLAIMS (contradictions first):\n" + json.dumps(claims)
             result = await structured_output(system=PROMPT, user=context, schema_name="hypothesis_draft", schema=HYPOTHESIS_SCHEMA, tier="reasoning")
             trace_id = await create_trace(session, project_id, "hypothesist", "draft", "hypothesist/draft@v2", result.model, "reasoning", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
+            # Preserve the LLM call even if a subsequent grounding check rejects the draft.
+            await session.commit()
             ids = [await save_hypothesis(session, project_id, candidate, trace_id) for candidate in result.output["hypotheses"]]
             await session.execute(text("update agent_jobs set status='completed', trace_id=cast(:trace_id as uuid) where id=cast(:id as uuid)"), {"id": job_id, "trace_id": trace_id})
             await emit_event(session, project_id, "job.status", "agent:hypothesist", "agent_job", job_id, {"status": "completed", "hypothesis_ids": ids})
