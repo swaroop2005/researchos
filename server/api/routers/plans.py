@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+import json
+import uuid
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from server.domain.plans.service import create_plan, update_plan
+from server.domain.plans.service import create_plan, run_plan_fill, update_plan
 from server.domain.runs.service import create_run
+from server.domain.sources.service import DEV_USER_ID, emit_event
 from server.infra.db import get_session
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["plans"])
@@ -25,8 +29,15 @@ class ExecuteRequest(BaseModel):
 
 
 @router.post("/plans", status_code=201)
-async def create(project_id: str, payload: PlanCreate, session: AsyncSession = Depends(get_session)) -> dict:
-    return {"plan_id": await create_plan(session, project_id, payload.hypothesis_id, payload.fidelity)}
+async def create(project_id: str, payload: PlanCreate, background_tasks: BackgroundTasks, session: AsyncSession = Depends(get_session)) -> dict:
+    plan_id = await create_plan(session, project_id, payload.hypothesis_id, payload.fidelity)
+    job_id = str(uuid.uuid4())
+    await session.execute(text("""insert into agent_jobs (id, project_id, agent, focus) values
+      (cast(:id as uuid), cast(:project_id as uuid), 'planner', cast(:focus as jsonb))"""), {"id": job_id, "project_id": project_id, "focus": json.dumps({"plan_id": plan_id, "template": "substitution_energy_screen"})})
+    await emit_event(session, project_id, "job.status", f"user:{DEV_USER_ID}", "agent_job", job_id, {"status": "queued"})
+    await session.commit()
+    background_tasks.add_task(run_plan_fill, project_id, plan_id, job_id)
+    return {"plan_id": plan_id, "job_id": job_id, "status": "queued"}
 
 
 @router.get("/plans")
