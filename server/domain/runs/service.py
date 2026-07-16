@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from typing import Any
@@ -14,6 +15,28 @@ from server.infra.config import settings
 
 def parameter_map(parameters: list[dict[str, Any]]) -> dict[str, Any]:
     return {parameter["name"]: parameter["value"] for parameter in parameters}
+
+
+def result_ext(item: dict[str, Any], *, is_mock: bool) -> dict[str, Any]:
+    """Keep demonstration-only provenance out of physical MACE results."""
+    ext = {"dopant": item["dopant"]}
+    if is_mock:
+        ext["watermark"] = "MOCK — NOT PHYSICAL"
+    return ext
+
+
+def completion_payload(result_count: int, *, is_mock: bool) -> dict[str, Any]:
+    payload: dict[str, Any] = {"status": "completed", "results": result_count}
+    if is_mock:
+        payload["watermark"] = "MOCK"
+    return payload
+
+
+async def emit_run_log(project_id: str, run_id: str, line: str) -> None:
+    """Persist each optimizer line immediately so the SSE log tail is live."""
+    async with SessionLocal() as session:
+        await emit_event(session, project_id, "run.log", "system", "run", run_id, {"lines": [line]})
+        await session.commit()
 
 
 async def create_run(project_id: str, plan_id: str, adapter: str) -> str:
@@ -36,16 +59,33 @@ async def create_run(project_id: str, plan_id: str, adapter: str) -> str:
 async def execute_run(project_id: str, run_id: str) -> None:
     async with SessionLocal() as session:
         run = (await session.execute(text("select adapter, fidelity, params, plan_id::text from runs where id=cast(:id as uuid)"), {"id": run_id})).mappings().first()
+        if not run:
+            raise LookupError("Run not found")
+        run = dict(run)
         await session.execute(text("update runs set status='running', started_at=now() where id=cast(:id as uuid)"), {"id": run_id})
         await emit_event(session, project_id, "run.status", "system", "run", run_id, {"status": "running"})
         await session.commit()
     try:
-        if run["adapter"] == "mock":
+        is_mock = run["adapter"] == "mock"
+        if is_mock:
             logs, parsed = run_mock(run["params"])
         elif run["adapter"] == "local-ase":
             from server.adapters.local_ase import run_local_ase
             logs = []
-            parsed = await __import__("asyncio").to_thread(run_local_ase, run["params"], logs.append)
+            loop = asyncio.get_running_loop()
+            log_queue: asyncio.Queue[str] = asyncio.Queue()
+
+            def publish_from_compute(line: str) -> None:
+                loop.call_soon_threadsafe(log_queue.put_nowait, line)
+
+            compute_task = asyncio.create_task(asyncio.to_thread(run_local_ase, run["params"], publish_from_compute))
+            while not compute_task.done() or not log_queue.empty():
+                try:
+                    line = await asyncio.wait_for(log_queue.get(), timeout=0.25)
+                except TimeoutError:
+                    continue
+                await emit_run_log(project_id, run_id, line)
+            parsed = await compute_task
         else:
             raise RuntimeError(f"Unknown simulation adapter: {run['adapter']}")
         async with SessionLocal() as session:
@@ -53,9 +93,9 @@ async def execute_run(project_id: str, run_id: str) -> None:
                 await emit_event(session, project_id, "run.log", "system", "run", run_id, {"lines": [line]})
             for item in parsed:
                 await session.execute(text("""insert into results (project_id, run_id, value, unit, conditions, fidelity, ext)
-                  values (cast(:project_id as uuid), cast(:run_id as uuid), :value, :unit, '{}'::jsonb, :fidelity, cast(:ext as jsonb))"""), {"project_id": project_id, "run_id": run_id, "value": item["value"], "unit": item["unit"], "fidelity": item["fidelity"], "ext": json.dumps({"dopant": item["dopant"], "watermark": "MOCK — NOT PHYSICAL"})})
+                  values (cast(:project_id as uuid), cast(:run_id as uuid), :value, :unit, '{}'::jsonb, :fidelity, cast(:ext as jsonb))"""), {"project_id": project_id, "run_id": run_id, "value": item["value"], "unit": item["unit"], "fidelity": item["fidelity"], "ext": json.dumps(result_ext(item, is_mock=is_mock))})
             await session.execute(text("update runs set status='completed', finished_at=now() where id=cast(:id as uuid)"), {"id": run_id})
-            await emit_event(session, project_id, "run.completed", "system", "run", run_id, {"status": "completed", "results": len(parsed), "watermark": "MOCK"})
+            await emit_event(session, project_id, "run.completed", "system", "run", run_id, completion_payload(len(parsed), is_mock=is_mock))
             await session.commit()
     except Exception as error:
         async with SessionLocal() as session:

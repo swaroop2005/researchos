@@ -1,3 +1,5 @@
+import os
+
 from arq import run_worker
 from arq.connections import RedisSettings
 
@@ -12,7 +14,9 @@ async def execute_compute(_: dict, project_id: str, run_id: str) -> None:
 class WorkerSettings:
     functions = [execute_compute]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    queue_name = "compute"
+    # The API/default worker must never claim a physics run.  The compute image
+    # opts into the dedicated queue through WORKER_QUEUE=compute.
+    queue_name = os.getenv("WORKER_QUEUE", "default")
 
 
 if __name__ == "__main__":
