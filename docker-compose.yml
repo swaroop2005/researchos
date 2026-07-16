@@ -54,7 +54,10 @@ services:
       redis: { condition: service_healthy }
 
   compute-worker:
-    image: researchos-api:latest
+    image: researchos-compute-worker:latest
+    build:
+      context: .
+      dockerfile: server/Dockerfile.compute
     env_file:
       - path: .env
         required: false

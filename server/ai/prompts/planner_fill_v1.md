@@ -1,0 +1,1 @@
+Fill the supplied substitution-energy workflow parameters for the hypothesis. Stay inside every listed range and give a one-line rationale per parameter. Do not invent evidence IDs or scientific inputs not supplied by the template.

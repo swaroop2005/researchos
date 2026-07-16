@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+WORKDIR /workspace
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY server/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# MACE's unconstrained dependency resolver currently selects CUDA Torch on Linux.
+# Install the CPU wheel first, then keep MACE from replacing it.
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 \
+    && pip install --no-cache-dir ase e3nn==0.4.4 opt_einsum torch-ema prettytable matscipy h5py torchmetrics python-hostlist configargparse GitPython lmdb \
+    && pip install --no-cache-dir --no-deps mace-torch==0.3.16
+COPY server /workspace/server
+COPY packs /workspace/packs
+COPY alembic.ini /workspace/alembic.ini
+RUN python -m server.adapters.precompute_chem_potentials
+CMD ["python", "-m", "server.workers.main"]

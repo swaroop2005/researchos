@@ -1,0 +1,25 @@
+id: substitution_energy_screen
+title: MgH2 substitution-energy screen
+fidelity: ml_potential
+parameters:
+  - name: dopants
+    type: enum_list
+    allowed: [Ti, V, Nb, Zr]
+    default: [Ti, V, Nb, Zr]
+    rationale: Screen pack-supported transition-metal substitutions.
+  - name: supercell
+    type: int_list
+    allowed: [[2, 2, 2]]
+    default: [2, 2, 2]
+    rationale: Fixed 48-atom MgH2 screening cell.
+  - name: fmax
+    type: float
+    minimum: 0.005
+    maximum: 0.05
+    default: 0.01
+    rationale: Force convergence threshold in eV/Å.
+  - name: fidelity
+    type: enum
+    allowed: [mock, ml_potential]
+    default: ml_potential
+    rationale: Mock is demonstrative only; MACE is screening-grade physics.

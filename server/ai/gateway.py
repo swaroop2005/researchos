@@ -17,9 +17,9 @@ class GatewayResult:
     tokens_out: int | None
 
 
-async def structured_output(*, system: str, user: str, schema_name: str, schema: dict[str, Any], tier: str) -> GatewayResult:
+async def structured_output(*, system: str, user: str, schema_name: str, schema: dict[str, Any], tier: str, task_label: str = "AI generation") -> GatewayResult:
     if not settings.openai_api_key:
-        raise RuntimeError("OPENAI_API_KEY is required for AI extraction")
+        raise RuntimeError(f"OPENAI_API_KEY is required for {task_label}")
     model = settings.tier_reasoning if tier == "reasoning" else settings.tier_fast
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     started = time.perf_counter()

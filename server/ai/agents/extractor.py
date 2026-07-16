@@ -40,7 +40,7 @@ async def extract_source(project_id: str, source_id: str, job_id: str, semaphore
             chunks = (await session.execute(text("select id::text, ordinal, text from chunks where project_id=cast(:project_id as uuid) and source_id=cast(:source_id as uuid) order by ordinal"), {"project_id": project_id, "source_id": source_id})).mappings().all()
             count = 0
             for window in windows([dict(chunk) for chunk in chunks]):
-                result = await structured_output(system=PROMPT, user=render_window(window, [dict(chunk) for chunk in chunks]), schema_name="claim_extraction", schema=EXTRACTION_SCHEMA, tier="reasoning")
+                result = await structured_output(system=PROMPT, user=render_window(window, [dict(chunk) for chunk in chunks]), schema_name="claim_extraction", schema=EXTRACTION_SCHEMA, tier="reasoning", task_label="claim extraction")
                 trace_id = await create_trace(session, project_id, "extractor", "claims", "extractor/claims@v3", result.model, "reasoning", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
                 allowed = {chunk["id"] for chunk in window}
                 for candidate in result.output["claims"]:
@@ -83,7 +83,7 @@ async def run_entailment(project_id: str, job_id: str) -> None:
             batch = [dict(row) for row in rows[index : index + 20]]
             prompt = "For each claim decide only whether its quoted supporting span entails it.\n" + "\n".join(f"ID {item['id']}\nCLAIM: {item['text']}\nQUOTE: {item['supporting_span']['quote']}" for item in batch)
             try:
-                result = await structured_output(system="You are an independent scientific entailment checker. Do not use outside knowledge.", user=prompt, schema_name="claim_entailment", schema=ENTAILMENT_SCHEMA, tier="fast")
+                result = await structured_output(system="You are an independent scientific entailment checker. Do not use outside knowledge.", user=prompt, schema_name="claim_entailment", schema=ENTAILMENT_SCHEMA, tier="fast", task_label="claim entailment checking")
             except Exception:
                 return
             trace_id = await create_trace(session, project_id, "extractor", "entailment", "extractor/entailment@v1", result.model, "fast", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)

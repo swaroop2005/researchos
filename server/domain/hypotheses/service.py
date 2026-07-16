@@ -60,7 +60,7 @@ async def run_hypothesis_draft(project_id: str, job_id: str, entity_ids: list[st
             await emit_event(session, project_id, "job.status", "agent:hypothesist", "agent_job", job_id, {"status": "running"})
             claims = await verified_claims(session, project_id)
             context = "GRAPH REGION: " + json.dumps({"entity_ids": entity_ids}) + "\nVERIFIED CLAIMS (contradictions first):\n" + json.dumps(claims)
-            result = await structured_output(system=PROMPT, user=context, schema_name="hypothesis_draft", schema=HYPOTHESIS_SCHEMA, tier="reasoning")
+            result = await structured_output(system=PROMPT, user=context, schema_name="hypothesis_draft", schema=HYPOTHESIS_SCHEMA, tier="reasoning", task_label="hypothesis drafting")
             trace_id = await create_trace(session, project_id, "hypothesist", "draft", "hypothesist/draft@v2", result.model, "reasoning", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
             # Preserve the LLM call even if a subsequent grounding check rejects the draft.
             await session.commit()
