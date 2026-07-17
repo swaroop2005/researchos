@@ -12,3 +12,7 @@
 - The compute worker intentionally has no checkout bind mount. Its image computes and retains pack-scoped MACE chemical potentials at build time; source changes to compute code therefore require rebuilding that service.
 - The default worker consumes `default` and the MACE image consumes `compute`. This prevents non-physics workers from claiming runs when their dependencies do not include ASE/MACE.
 - MACE remains pinned to the medium model. The compute worker requests eight Torch/BLAS CPU threads, reuses its loaded calculator, and caches an exactly matching relaxed host energy by supercell and force tolerance. It logs all cache use; model-fidelity fallback still requires product-owner approval.
+
+## M7
+
+- Knowledge Graph and Research Replay construct graphology graphs with `multi: true`. The MVP intentionally shows parallel property and contradiction edges for the same entity pair; simple graphs reject that legitimate evidence state and crash the client.
