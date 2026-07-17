@@ -23,16 +23,31 @@ class NumericParse:
     uncertainty: float | None
 
 
-def parse_numeric_quote(quote: str) -> NumericParse | None:
-    match = NUMBER.search(quote)
-    if not match:
-        return None
+def numeric_parse_from_match(match: re.Match[str]) -> NumericParse:
     raw_unit = re.sub(r"\s+", "", match.group("unit").lower()).replace("−", "-")
     unit = "kJ/mol_H2" if raw_unit.startswith("kj") else "degC" if raw_unit in {"°c", "degc"} else "wt%" if raw_unit.startswith("wt") else "eV"
     value = float(match.group("value"))
     pint_unit = {"kJ/mol_H2": "kilojoule / mol_H2", "degC": "degC", "wt%": "percent", "eV": "electron_volt"}[unit]
     UNITS.Quantity(value, pint_unit)  # deterministic parse; invalid units never enter the record.
     return NumericParse(value, unit, float(match.group("uncertainty")) if match.group("uncertainty") else None)
+
+
+def parse_numeric_quote(quote: str) -> NumericParse | None:
+    match = NUMBER.search(quote)
+    return numeric_parse_from_match(match) if match else None
+
+
+def matching_claimed_numeric(quote: str, value: object, unit: object) -> NumericParse | None:
+    """Find the model-attributed value rather than assuming the quote's first number."""
+    try:
+        claimed_value = float(value)
+    except (TypeError, ValueError):
+        return None
+    for match in NUMBER.finditer(quote):
+        parsed = numeric_parse_from_match(match)
+        if parsed.value == claimed_value and parsed.unit == unit:
+            return parsed
+    return None
 
 
 def convert_energy(value: float, unit: str, target_unit: str) -> float:
@@ -137,9 +152,11 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
     numeric = parse_numeric_quote(quote)
     if candidate.get("claim_type") == "measurement" and numeric:
         claimed_value, claimed_unit = fields.get("value"), fields.get("unit")
-        if claimed_value is not None and (float(claimed_value) != numeric.value or claimed_unit != numeric.unit):
+        matched_claimed = matching_claimed_numeric(quote, claimed_value, claimed_unit)
+        if claimed_value is not None and matched_claimed is None:
             flags.append("numeric_mismatch")
-        fields.update({"value": numeric.value, "unit": numeric.unit, "uncertainty": numeric.uncertainty})
+        selected_numeric = matched_claimed or numeric
+        fields.update({"value": selected_numeric.value, "unit": selected_numeric.unit, "uncertainty": selected_numeric.uncertainty})
     property_id = canonical_property(fields.get("property"))
     if property_id:
         fields["property"] = property_id

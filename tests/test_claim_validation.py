@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from server.domain.claims.service import convert_energy, normalized_span_offsets, parse_numeric_quote, same_measurement_identity, validate_span
+from server.domain.claims.service import convert_energy, matching_claimed_numeric, normalized_span_offsets, parse_numeric_quote, same_measurement_identity, validate_span
 
 
 def test_supporting_quote_must_be_verbatim() -> None:
@@ -32,6 +32,16 @@ def test_numeric_quote_is_deterministically_parsed() -> None:
     parsed = parse_numeric_quote("the value was 74.5 ± 1.2 kJ mol−1 H2")
     assert parsed is not None
     assert (parsed.value, parsed.unit, parsed.uncertainty) == (74.5, "kJ/mol_H2", 1.2)
+
+
+def test_numeric_reparse_preserves_attributed_value_when_a_quote_has_multiple_measurements() -> None:
+    quote = "MoS2 yielded 4.6 wt%, whereas WS2 yielded 3.72 wt%."
+
+    matched = matching_claimed_numeric(quote, 3.72, "wt%")
+
+    assert matched is not None
+    assert (matched.value, matched.unit) == (3.72, "wt%")
+    assert matching_claimed_numeric(quote, 5.0, "wt%") is None
 
 
 def test_energy_unit_round_trip() -> None:
