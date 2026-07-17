@@ -16,6 +16,7 @@ async def replay(project_id: str, seq: int | None = None, session: AsyncSession 
 @router.get("/inspect/{object_type}/{object_id}")
 async def inspect(project_id: str, object_type: str, object_id: str, session: AsyncSession = Depends(get_session)) -> dict:
     queries = {
+        "project": "select name, research_question, domain_pack from projects where id=cast(:id as uuid)",
         "source": "select title, authors, year, venue, external_ids from sources where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
         "claim": "select c.text, c.status, c.supporting_span, c.fields, s.title as source_title from claims c join sources s on s.id=c.source_id where c.id=cast(:id as uuid) and c.project_id=cast(:project_id as uuid)",
         "hypothesis": "select statement, mechanism, observable, status from hypotheses where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
