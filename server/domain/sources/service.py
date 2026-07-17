@@ -120,7 +120,7 @@ async def ensure_demo_project(session: AsyncSession) -> str:
     project_id = "00000000-0000-0000-0000-000000000010"
     await session.execute(text("insert into users (id, email, name) values (cast(:id as uuid), :email, :name) on conflict (id) do nothing"), {"id": DEV_USER_ID, "email": "dev@researchos.local", "name": "ResearchOS Dev"})
     await session.execute(text("""insert into projects (id, name, research_question, domain_pack) values
-       (cast(:id as uuid), 'Hydrogen Storage Demo', 'Which dopants improve MgH2 hydrogen storage?', 'hydrogen-storage@1.0') on conflict (id) do nothing"""), {"id": project_id})
+       (cast(:id as uuid), 'MgH2 Destabilization', 'How can MgH2 be destabilized for practical hydrogen storage?', 'hydrogen-storage@1.0') on conflict (id) do nothing"""), {"id": project_id})
     await session.execute(text("insert into memberships (project_id, user_id, role) values (cast(:project_id as uuid), cast(:user_id as uuid), 'owner') on conflict do nothing"), {"project_id": project_id, "user_id": DEV_USER_ID})
     await session.commit()
     return project_id
