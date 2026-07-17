@@ -20,4 +20,6 @@
 ## M7
 
 - Knowledge Graph and Research Replay construct graphology graphs with `multi: true`. The MVP intentionally shows parallel property and contradiction edges for the same entity pair; simple graphs reject that legitimate evidence state and crash the client.
+- Sigma is constructed with `enableEdgeEvents: true` in both Graph and Replay. Registering `clickEdge` handlers alone is insufficient because Sigma disables edge picking by default.
 - The project question appears once as the workspace-header eyebrow, not again in the left rail. This preserves its ambient role without duplicating the same long question on every surface.
+- Every interactive control requires at least one real-browser click test before its surface is called complete; API and handler-level checks do not validate browser event configuration.
