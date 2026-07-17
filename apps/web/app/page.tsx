@@ -17,9 +17,13 @@ type SourceDetail = { source: Source; chunks: { id: string; ordinal: number; tex
 type Claim = { id: string; text: string; claim_type: string; confidence: number; status: string; fields: { entailment_status?: string }; supporting_span: { quote: string } };
 type Project = { id: string; name: string; research_question: string; domain_pack: string };
 
+function generatedProjectName(question: string, limit: number) {
+  const words = question.trim().replace(/[?.!]+$/, "").split(/\s+/); const title = words.slice(0, limit).map((word) => /\d/.test(word) || /[a-z]/.test(word) && /[A-Z]/.test(word) ? word : `${word.slice(0, 1).toUpperCase()}${word.slice(1).toLowerCase()}`); return `${title.join(" ")}${words.length > limit ? "…" : ""}`;
+}
+
 export default function ResearchOS() {
   const [active, setActive] = useState<(typeof surfaces)[number][0]>("Literature"); const [sources, setSources] = useState<Source[]>([]); const [selected, setSelected] = useState<SourceDetail | null>(null); const [claims, setClaims] = useState<Claim[]>([]); const [claimIndex, setClaimIndex] = useState(0); const [busy, setBusy] = useState(false); const [arxivId, setArxivId] = useState(""); const [project, setProject] = useState<Project | null>(null); const [projectChecked, setProjectChecked] = useState(false); const [question, setQuestion] = useState(""); const [genesisBusy, setGenesisBusy] = useState(false); const [suggestions, setSuggestions] = useState<string[]>([]);
-  useEffect(() => { const loadProject = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}`); if (response.ok) setProject(await response.json()); setProjectChecked(true); }; void loadProject(); }, []);
+  useEffect(() => { const loadProject = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}`); if (response.ok) { const loaded = await response.json() as Project; const legacy = loaded.research_question.trim().replace(/[?.!]+$/, "").split(/\s+/).slice(0, 6).map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1).toLowerCase()}`).join(" "); if (loaded.name === legacy) loaded.name = generatedProjectName(loaded.research_question, 5); setProject(loaded); } setProjectChecked(true); }; void loadProject(); }, []);
   const refresh = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}/sources`); if (response.ok) setSources((await response.json()).sources); };
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 4000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { if (!project || sources.length || suggestions.length) return; const loadSuggestions = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}/literature-query-suggestions`, { method: "POST" }); if (response.ok) setSuggestions((await response.json()).queries); }; void loadSuggestions(); }, [project?.id, sources.length, suggestions.length]);
