@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from server.ai.gateway import structured_output
 from server.domain.claims.service import create_agent_claim, create_trace
+from server.domain.ontology import PROPERTIES, UNMAPPABLE, extraction_property_context
 from server.domain.sources.service import emit_event
 from server.infra.db import SessionLocal
 
@@ -34,7 +35,7 @@ EXTRACTION_SCHEMA: dict[str, Any] = {
                         "required": ["material", "property", "value", "unit", "uncertainty", "conditions", "method_class", "flags"],
                         "properties": {
                             "material": NULLABLE_STRING,
-                            "property": NULLABLE_STRING,
+                            "property": {"anyOf": [{"type": "string", "enum": [*PROPERTIES, UNMAPPABLE]}, {"type": "null"}]},
                             "value": NULLABLE_NUMBER,
                             "unit": NULLABLE_STRING,
                             "uncertainty": NULLABLE_NUMBER,
@@ -75,7 +76,7 @@ async def extract_window(project_id: str, source_id: str, window: list[dict[str,
     """Extract one four-chunk window under the project-wide concurrency limit."""
     async with semaphore:
         async with SessionLocal() as session:
-            result = await structured_output(system=PROMPT, user=render_window(window, all_chunks), schema_name="claim_extraction", schema=EXTRACTION_SCHEMA, tier="extraction", task_label="claim extraction")
+            result = await structured_output(system=f"{PROMPT}\n\n{extraction_property_context()}", user=render_window(window, all_chunks), schema_name="claim_extraction", schema=EXTRACTION_SCHEMA, tier="extraction", task_label="claim extraction")
             trace_id = await create_trace(session, project_id, "extractor", "claims", "extractor/claims@v3", result.model, "extraction", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
             allowed = {chunk["id"] for chunk in window}
             count = 0

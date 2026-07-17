@@ -8,6 +8,7 @@ from pint import UnitRegistry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from server.domain.ontology import UNMAPPABLE, canonical_property, unit_is_compatible
 from server.domain.sources.service import DEV_USER_ID, emit_event
 
 NUMBER = re.compile(r"(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?:±\s*(?P<uncertainty>\d+(?:\.\d+)?))?\s*(?P<unit>kJ\s*(?:mol[−-]?1|/mol(?:_H2)?|mol-1\s*H2)|eV|wt\s*%|°C|degC)", re.IGNORECASE)
@@ -112,12 +113,20 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
         if claimed_value is not None and (float(claimed_value) != numeric.value or claimed_unit != numeric.unit):
             flags.append("numeric_mismatch")
         fields.update({"value": numeric.value, "unit": numeric.unit, "uncertainty": numeric.uncertainty})
+    property_id = canonical_property(fields.get("property"))
+    if property_id:
+        fields["property"] = property_id
+    elif fields.get("property"):
+        fields["property"] = UNMAPPABLE
+        flags.append("property_unmappable")
+    if property_id and not unit_is_compatible(property_id, fields.get("unit")):
+        flags.append("property_unit_mismatch")
     if not span_valid:
         flags.append("span_invalid")
     fields["flags"] = flags
     fields["entailment_status"] = "unchecked"
     claim_id = str(uuid.uuid4())
-    status = "proposed" if span_valid else "flagged"
+    status = "proposed" if span_valid and "property_unit_mismatch" not in flags else "flagged"
     start, end = offsets if offsets is not None else (-1, -1)
     span = {"chunk_id": chunk_id, "start": start, "end": end, "quote": quote}
     await session.execute(text("""insert into claims (id, project_id, source_id, chunk_id, claim_type, text, fields, supporting_span, confidence, status, trace_id, created_by)

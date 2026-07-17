@@ -6,5 +6,6 @@ Rules:
 3. Do not infer or combine numeric values across sentences.
 4. Prefer fewer high-confidence claims. An empty claims array is valid.
 5. Claim types are measurement, synthesis, comparison, limitation, open_question, and finding.
-6. For measurements, use material, property, value, unit, uncertainty, conditions, and method_class when stated.
-7. The output schema requires every `fields` key. Use null for unavailable scalar values and [] for flags; put conditions in one concise string when stated.
+6. For measurements, material is the base host material only (for example `MgH2`). Put catalysts, additives, dopants, loading, and treatment in conditions; never combine them into material.
+7. Map property to a supplied canonical property ID, or `UNMAPPABLE` when none applies. Never invent a property variant. Match its value and unit to the same quoted measurement.
+8. The output schema requires every `fields` key. Use null for unavailable scalar values and [] for flags; put conditions in one concise string when stated.

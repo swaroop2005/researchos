@@ -1,5 +1,61 @@
 properties:
-  desorption_enthalpy: { unit: kJ/mol_H2 }
-  desorption_onset_T: { unit: degC }
-  gravimetric_capacity: { unit: wt% }
-  substitution_energy: { unit: eV }
+  desorption_enthalpy:
+    unit: kJ/mol_H2
+    description: Energy required to release hydrogen from a hydride.
+    aliases: [desorption enthalpy, dehydrogenation enthalpy, hydrogen desorption enthalpy]
+  desorption_onset_T:
+    unit: degC
+    description: Temperature at which hydrogen desorption begins.
+    aliases: [desorption onset temperature, onset desorption temperature, onset dehydrogenation temperature, onset hydrogen desorption temperature]
+  desorption_peak_T:
+    unit: degC
+    description: Temperature of the peak hydrogen-desorption rate.
+    aliases: [desorption peak temperature, dehydrogenation peak temperature]
+  gravimetric_capacity:
+    unit: wt%
+    description: Hydrogen stored or released as mass percent of the material.
+    aliases: [gravimetric capacity, hydrogen desorption capacity, hydrogen storage capacity, reversible hydrogen capacity]
+  absorption_enthalpy:
+    unit: kJ/mol_H2
+    description: Energy change associated with absorbing hydrogen.
+    aliases: [absorption enthalpy, hydrogen absorption enthalpy]
+  absorption_onset_T:
+    unit: degC
+    description: Temperature at which hydrogen absorption begins.
+    aliases: [absorption onset temperature, hydrogenation onset temperature]
+  absorption_peak_T:
+    unit: degC
+    description: Temperature of the peak hydrogen-absorption rate.
+    aliases: [absorption peak temperature, hydrogenation peak temperature]
+  activation_energy:
+    unit: kJ/mol_H2
+    description: Kinetic activation barrier for hydrogen release or uptake.
+    aliases: [activation energy, kinetic barrier]
+  substitution_energy:
+    unit: eV
+    description: Computed energy cost of replacing one atom in the host lattice.
+    aliases: [substitution energy, dopant substitution energy]
+  formation_enthalpy:
+    unit: kJ/mol_H2
+    description: Enthalpy of forming the hydride from its constituents.
+    aliases: [formation enthalpy, hydride formation enthalpy]
+  decomposition_temperature:
+    unit: degC
+    description: Temperature at which the material decomposes.
+    aliases: [decomposition temperature, thermal decomposition temperature]
+  cycling_retention:
+    unit: wt%
+    description: Remaining hydrogen capacity after repeated cycles.
+    aliases: [cycling retention, capacity retention]
+  desorption_temperature:
+    unit: degC
+    description: Reported hydrogen-desorption temperature when onset or peak is unspecified.
+    aliases: [desorption temperature, dehydrogenation temperature, hydrogen desorption temperature]
+  absorption_temperature:
+    unit: degC
+    description: Reported hydrogen-absorption temperature when onset or peak is unspecified.
+    aliases: [absorption temperature, hydrogenation temperature, hydrogen absorption temperature]
+  hydrogen_release_rate:
+    unit: wt%
+    description: Hydrogen released per reported measurement interval when expressed as mass percent.
+    aliases: [hydrogen release rate, desorption rate]

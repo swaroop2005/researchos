@@ -2,18 +2,15 @@ import json
 import math
 import re
 import uuid
-from pathlib import Path
 from typing import Any
 
-import yaml
 from pymatgen.core import Composition
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.domain.claims.service import convert_energy
+from server.domain.ontology import canonical_property as canonical_property_id
 from server.domain.sources.service import emit_event
-
-PROPERTIES = yaml.safe_load((Path("packs/hydrogen-storage/ontology/properties.yaml")).read_text())["properties"]
 
 
 def material_mention(fields: dict[str, Any], claim_text: str) -> str | None:
@@ -31,6 +28,11 @@ def canonical_material(mention: str) -> str:
     compact = mention.replace("₂", "2").strip()
     if compact.lower() in aliases:
         return aliases[compact.lower()]
+    # Extraction should emit MgH2 as the base material and place catalysts or
+    # loadings in conditions. This defensive fallback keeps old/manual claims
+    # from splitting the same MgH2 system into separate graph entities.
+    if re.search(r"(?:^|[^A-Za-z0-9])(?:β-)?MgH2(?:$|[^A-Za-z0-9])", compact, re.IGNORECASE):
+        return "MgH2"
     try:
         return Composition(compact).reduced_formula
     except Exception:
@@ -43,8 +45,7 @@ def canonical_property(fields: dict[str, Any]) -> str | None:
         property_value = property_value.get("name") or property_value.get("canonical_name")
     if not isinstance(property_value, str):
         return None
-    normalized = property_value.strip().lower().replace(" ", "_")
-    return normalized if normalized in PROPERTIES else normalized
+    return canonical_property_id(property_value)
 
 
 async def entity(session: AsyncSession, project_id: str, entity_type: str, canonical_name: str, aliases: list[str] | None = None) -> tuple[str, bool]:
@@ -122,7 +123,7 @@ async def materialize_claim(session: AsyncSession, project_id: str, claim_id: st
         return
     fields = dict(claim["fields"] or {})
     mention, property_name = material_mention(fields, claim["text"]), canonical_property(fields)
-    if not mention or not property_name:
+    if not mention or not property_name or property_name == "UNMAPPABLE" or "property_unit_mismatch" in fields.get("flags", []):
         return
     material_name = canonical_material(mention)
     material_id, _ = await entity(session, project_id, "Material", material_name, [mention])
