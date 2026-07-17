@@ -50,9 +50,9 @@ The seed command ingests every PDF in `seed/papers/` and accepts optional arXiv 
 
 ## GPT-5.6 usage and grounding
 
-`TIER_REASONING` defaults to `gpt-5.6-sol` and performs claim extraction, hypothesis drafting, constrained plan filling, and result interpretation through JSON schemas. `TIER_FAST` defaults to `gpt-5.6-luna` and performs entailment verification and relevance triage. `EMBED_MODEL` defaults to `text-embedding-3-large` for chunk embeddings.
+`TIER_EXTRACTION` defaults to `gpt-5.6-terra` for parallel structured claim extraction. `TIER_REASONING` defaults to `gpt-5.6-sol` for hypothesis drafting, constrained plan filling, and result interpretation. `TIER_FAST` defaults to `gpt-5.6-luna` for entailment verification and relevance triage. `EMBED_MODEL` defaults to `text-embedding-3-large` for chunk embeddings.
 
-Grounding is enforced server-side: quoted spans must occur verbatim in the referenced chunk; numeric values are re-parsed from the quote; hypothesis and interpretation references are checked against project records; and unverified claims cannot become hypothesis evidence. Every model call is persisted as a trace with prompt version, model, token counts, latency, output, and validation outcome.
+Grounding is enforced server-side: quoted spans must occur in the referenced chunk after whitespace-only normalization, with mapped original-text offsets retained for highlighting; numeric values are re-parsed from the quote; hypothesis and interpretation references are checked against project records; and unverified claims cannot become hypothesis evidence. Every model call is persisted as a trace with prompt version, model, token counts, latency, output, and validation outcome.
 
 ## How Codex built this
 

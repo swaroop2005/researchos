@@ -71,22 +71,29 @@ def render_window(window: list[dict[str, Any]], all_chunks: list[dict[str, Any]]
     return "\n\n=====\n\n".join(blocks)
 
 
-async def extract_source(project_id: str, source_id: str, job_id: str, semaphore: asyncio.Semaphore) -> int:
+async def extract_window(project_id: str, source_id: str, window: list[dict[str, Any]], all_chunks: list[dict[str, Any]], semaphore: asyncio.Semaphore) -> int:
+    """Extract one four-chunk window under the project-wide concurrency limit."""
     async with semaphore:
         async with SessionLocal() as session:
-            chunks = (await session.execute(text("select id::text, ordinal, text from chunks where project_id=cast(:project_id as uuid) and source_id=cast(:source_id as uuid) order by ordinal"), {"project_id": project_id, "source_id": source_id})).mappings().all()
+            result = await structured_output(system=PROMPT, user=render_window(window, all_chunks), schema_name="claim_extraction", schema=EXTRACTION_SCHEMA, tier="extraction", task_label="claim extraction")
+            trace_id = await create_trace(session, project_id, "extractor", "claims", "extractor/claims@v3", result.model, "extraction", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
+            allowed = {chunk["id"] for chunk in window}
             count = 0
-            for window in windows([dict(chunk) for chunk in chunks]):
-                result = await structured_output(system=PROMPT, user=render_window(window, [dict(chunk) for chunk in chunks]), schema_name="claim_extraction", schema=EXTRACTION_SCHEMA, tier="reasoning", task_label="claim extraction")
-                trace_id = await create_trace(session, project_id, "extractor", "claims", "extractor/claims@v3", result.model, "reasoning", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
-                allowed = {chunk["id"] for chunk in window}
-                for candidate in result.output["claims"]:
-                    if candidate["chunk_id"] not in allowed:
-                        continue
-                    await create_agent_claim(session, project_id, source_id, candidate["chunk_id"], candidate, trace_id)
-                    count += 1
-                await session.commit()
+            for candidate in result.output["claims"]:
+                if candidate["chunk_id"] not in allowed:
+                    continue
+                await create_agent_claim(session, project_id, source_id, candidate["chunk_id"], candidate, trace_id)
+                count += 1
+            await session.commit()
             return count
+
+
+async def extract_source(project_id: str, source_id: str, semaphore: asyncio.Semaphore) -> int:
+    async with SessionLocal() as session:
+        rows = (await session.execute(text("select id::text, ordinal, text from chunks where project_id=cast(:project_id as uuid) and source_id=cast(:source_id as uuid) order by ordinal"), {"project_id": project_id, "source_id": source_id})).mappings().all()
+    chunks = [dict(row) for row in rows]
+    counts = await asyncio.gather(*(extract_window(project_id, source_id, window, chunks, semaphore) for window in windows(chunks)))
+    return sum(counts)
 
 
 async def run_extraction(project_id: str, source_ids: list[str], job_id: str) -> None:
@@ -97,7 +104,7 @@ async def run_extraction(project_id: str, source_ids: list[str], job_id: str) ->
             await emit_event(session, project_id, "job.status", "agent:extractor", "agent_job", job_id, {"status": "running"})
             await session.commit()
         semaphore = asyncio.Semaphore(8)
-        counts = await asyncio.gather(*(extract_source(project_id, source_id, job_id, semaphore) for source_id in source_ids))
+        counts = await asyncio.gather(*(extract_source(project_id, source_id, semaphore) for source_id in source_ids))
         async with SessionLocal() as session:
             await session.execute(text("update agent_jobs set status='completed' where id=cast(:id as uuid)"), {"id": job_id})
             await emit_event(session, project_id, "job.status", "agent:extractor", "agent_job", job_id, {"status": "completed", "claims": sum(counts), "wall_seconds": round(time.perf_counter() - started, 3)})

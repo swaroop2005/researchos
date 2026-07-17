@@ -2,12 +2,21 @@ import random
 
 import pytest
 
-from server.domain.claims.service import convert_energy, parse_numeric_quote, validate_span
+from server.domain.claims.service import convert_energy, normalized_span_offsets, parse_numeric_quote, validate_span
 
 
 def test_supporting_quote_must_be_verbatim() -> None:
     assert validate_span("MgH2 has a desorption enthalpy of 74.5 kJ mol−1 H2.", "74.5 kJ mol−1 H2")
     assert not validate_span("MgH2 result", "invented supporting quote")
+
+
+def test_supporting_quote_allows_whitespace_normalization_and_keeps_original_offsets() -> None:
+    chunk = "Prefix: the desorption\n  enthalpy was 74.5 kJ mol−1 H2. Suffix"
+    quote = "the desorption enthalpy was 74.5 kJ mol−1 H2."
+
+    assert normalized_span_offsets(chunk, quote) == (chunk.index("the"), chunk.index(". Suffix") + 1)
+    assert validate_span(chunk, quote)
+    assert not validate_span(chunk, "the desorption enthalpy was 75.0 kJ mol−1 H2.")
 
 
 def test_numeric_quote_is_deterministically_parsed() -> None:

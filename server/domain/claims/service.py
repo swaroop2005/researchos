@@ -50,8 +50,43 @@ def convert_energy(value: float, unit: str, target_unit: str) -> float:
     raise ValueError(f"Cannot convert {unit} to {target_unit}")
 
 
+def normalized_span_offsets(chunk_text: str, quote: str) -> tuple[int, int] | None:
+    """Locate a whitespace-normalized quote and return offsets in the original chunk.
+
+    PDF extraction often inserts line breaks inside a sentence. The model sees the
+    same words but returns ordinary spaces, so an exact substring check would
+    falsely flag valid evidence. Only whitespace is normalized: punctuation,
+    spelling, and word order must still match exactly.
+    """
+    normalized_quote = " ".join(quote.split())
+    if not normalized_quote:
+        return None
+
+    normalized_chunk: list[str] = []
+    original_starts: list[int] = []
+    original_ends: list[int] = []
+    previous_end: int | None = None
+    for match in re.finditer(r"\S+", chunk_text):
+        if previous_end is not None:
+            normalized_chunk.append(" ")
+            original_starts.append(previous_end)
+            original_ends.append(match.start())
+        for offset, character in enumerate(match.group()):
+            original_index = match.start() + offset
+            normalized_chunk.append(character)
+            original_starts.append(original_index)
+            original_ends.append(original_index + 1)
+        previous_end = match.end()
+
+    start = "".join(normalized_chunk).find(normalized_quote)
+    if start < 0:
+        return None
+    end = start + len(normalized_quote)
+    return original_starts[start], original_ends[end - 1]
+
+
 def validate_span(chunk_text: str, quote: str) -> bool:
-    return bool(quote and quote in chunk_text)
+    return normalized_span_offsets(chunk_text, quote) is not None
 
 
 async def create_trace(session: AsyncSession, project_id: str, agent: str, task: str, prompt_version: str, model: str, tier: str, output: dict[str, Any], validation: dict[str, Any], latency_ms: int | None = None, tokens_in: int | None = None, tokens_out: int | None = None) -> str:
@@ -67,7 +102,8 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
         raise ValueError("Claim references a missing chunk")
     span = candidate.get("supporting_span") or {}
     quote = str(span.get("quote", ""))
-    span_valid = validate_span(chunk["text"], quote)
+    offsets = normalized_span_offsets(chunk["text"], quote)
+    span_valid = offsets is not None
     fields = dict(candidate.get("fields") or {})
     flags = list(fields.get("flags") or [])
     numeric = parse_numeric_quote(quote)
@@ -82,9 +118,10 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
     fields["entailment_status"] = "unchecked"
     claim_id = str(uuid.uuid4())
     status = "proposed" if span_valid else "flagged"
-    offsets = {"chunk_id": chunk_id, "start": chunk["text"].find(quote), "end": chunk["text"].find(quote) + len(quote), "quote": quote}
+    start, end = offsets if offsets is not None else (-1, -1)
+    span = {"chunk_id": chunk_id, "start": start, "end": end, "quote": quote}
     await session.execute(text("""insert into claims (id, project_id, source_id, chunk_id, claim_type, text, fields, supporting_span, confidence, status, trace_id, created_by)
-       values (cast(:id as uuid), cast(:project_id as uuid), cast(:source_id as uuid), cast(:chunk_id as uuid), :claim_type, :claim_text, cast(:fields as jsonb), cast(:span as jsonb), :confidence, :status, cast(:trace_id as uuid), 'agent:extractor')"""), {"id": claim_id, "project_id": project_id, "source_id": source_id, "chunk_id": chunk_id, "claim_type": candidate.get("claim_type", "finding"), "claim_text": candidate.get("text", quote), "fields": json.dumps(fields), "span": json.dumps(offsets), "confidence": candidate.get("confidence", 0.5), "status": status, "trace_id": trace_id})
+       values (cast(:id as uuid), cast(:project_id as uuid), cast(:source_id as uuid), cast(:chunk_id as uuid), :claim_type, :claim_text, cast(:fields as jsonb), cast(:span as jsonb), :confidence, :status, cast(:trace_id as uuid), 'agent:extractor')"""), {"id": claim_id, "project_id": project_id, "source_id": source_id, "chunk_id": chunk_id, "claim_type": candidate.get("claim_type", "finding"), "claim_text": candidate.get("text", quote), "fields": json.dumps(fields), "span": json.dumps(span), "confidence": candidate.get("confidence", 0.5), "status": status, "trace_id": trace_id})
     await emit_event(session, project_id, "claim.created", "agent:extractor", "claim", claim_id, {"status": status, "source_id": source_id})
     if span_valid:
         from server.domain.graph.service import materialize_claim

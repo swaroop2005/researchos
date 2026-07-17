@@ -49,7 +49,14 @@ async def structured_output(*, system: str, user: str, schema_name: str, schema:
     errors = strict_schema_errors(schema)
     if errors:
         raise ValueError(f"Invalid strict JSON schema for {schema_name}: {'; '.join(errors)}")
-    model = settings.tier_reasoning if tier == "reasoning" else settings.tier_fast
+    models = {
+        "extraction": settings.tier_extraction,
+        "reasoning": settings.tier_reasoning,
+        "fast": settings.tier_fast,
+    }
+    if tier not in models:
+        raise ValueError(f"Unknown model tier: {tier}")
+    model = models[tier]
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     started = time.perf_counter()
     request = {
