@@ -28,7 +28,7 @@ async def create_job(project_id: str, payload: ExtractionRequest, background_tas
     job_id = str(uuid.uuid4())
     await session.execute(text("""insert into agent_jobs (id, project_id, agent, focus, status) values
       (cast(:id as uuid), cast(:project_id as uuid), 'extractor', cast(:focus as jsonb), 'queued')"""), {"id": job_id, "project_id": project_id, "focus": json.dumps({"source_ids": payload.source_ids})})
-    await emit_event(session, project_id, "job.status", f"user:00000000-0000-0000-0000-000000000001", "agent_job", job_id, {"status": "queued"})
+    await emit_event(session, project_id, "job.status", "user:00000000-0000-0000-0000-000000000001", "agent_job", job_id, {"status": "queued"})
     await session.commit()
     background_tasks.add_task(run_extraction, project_id, payload.source_ids, job_id)
     return {"job_id": job_id, "status": "queued"}

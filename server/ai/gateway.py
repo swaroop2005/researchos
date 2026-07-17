@@ -31,7 +31,7 @@ async def structured_output(*, system: str, user: str, schema_name: str, schema:
     response = await client.responses.create(**request)
     try:
         payload = json.loads(response.output_text)
-    except json.JSONDecodeError as error:
+    except json.JSONDecodeError:
         repair = await client.responses.create(
             model=model,
             input=[{"role": "system", "content": "Repair this into valid JSON matching the requested schema. Return JSON only."}, {"role": "user", "content": response.output_text}],

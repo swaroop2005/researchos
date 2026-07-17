@@ -65,8 +65,15 @@ def validate_parameters(parameters: list[dict[str, Any]]) -> list[dict[str, Any]
         value = parameter.get("value")
         if rule["type"] in {"enum", "enum_list", "int_list"} and value not in rule["allowed"] and not (rule["type"] == "enum_list" and isinstance(value, list) and all(item in rule["allowed"] for item in value)):
             raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
-        if rule["type"] == "float" and not (rule["minimum"] <= float(value) <= rule["maximum"]):
-            raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
+        if rule["type"] == "float":
+            if value is None:
+                raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
+            try:
+                numeric_value = float(value)
+            except (TypeError, ValueError) as error:
+                raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE") from error
+            if not rule["minimum"] <= numeric_value <= rule["maximum"]:
+                raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
         valid.append({"name": rule["name"], "value": value, "rationale": parameter.get("rationale") or rule["rationale"], "source": parameter.get("source", "human")})
     return valid
 

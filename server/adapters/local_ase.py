@@ -58,7 +58,8 @@ def run_local_ase(params: dict[str, Any], emit: Callable[[str], None]) -> list[d
         host_key = (supercell, fmax)
         host_energy = _HOST_ENERGIES.get(host_key)
         if host_energy is None:
-            host = base.copy(); host.calc = _CALCULATOR
+            host = base.copy()
+            host.calc = _CALCULATOR
             emit("Relaxing MgH2 host with MACE-MP-0 medium.")
             BFGS(FrechetCellFilter(host), logfile=OptimizerLog(emit)).run(fmax=fmax, steps=300)
             host_energy = host.get_potential_energy()
@@ -72,7 +73,10 @@ def run_local_ase(params: dict[str, Any], emit: Callable[[str], None]) -> list[d
         mu = json.loads(chemical_potentials.read_text())
         results = []
         for dopant in params.get("dopants", ["Ti", "V", "Nb", "Zr"]):
-            doped = base.copy(); index = next(index for index, atom in enumerate(doped) if atom.symbol == "Mg"); doped[index].symbol = dopant; doped.calc = _CALCULATOR
+            doped = base.copy()
+            index = next(index for index, atom in enumerate(doped) if atom.symbol == "Mg")
+            doped[index].symbol = dopant
+            doped.calc = _CALCULATOR
             emit(f"Relaxing {dopant}-substituted MgH2.")
             BFGS(FrechetCellFilter(doped), logfile=OptimizerLog(emit)).run(fmax=fmax, steps=300)
             energy = doped.get_potential_energy() - host_energy - mu[dopant] + mu["Mg"]

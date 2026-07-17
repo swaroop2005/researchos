@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.ai.gateway import structured_output
 from server.domain.claims.service import create_trace
-from server.domain.sources.service import DEV_USER_ID, emit_event
+from server.domain.sources.service import emit_event
 from server.infra.db import SessionLocal
 
 PROMPT = (Path("server/ai/prompts/hypothesist_draft_v2.md")).read_text()
