@@ -49,4 +49,18 @@ async def inspect_graph_object(project_id: str, object_id: str, session: AsyncSe
     node = (await session.execute(text("select id::text, entity_type, canonical_name, ext from entities where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)"), {"id": object_id, "project_id": project_id})).mappings().first()
     if not node:
         raise HTTPException(404, "Graph object not found")
-    return {"kind": "node", "object": dict(node), "claims": []}
+    relation_rows = (await session.execute(text("""select r.id::text, r.src::text, r.dst::text, r.predicate, r.evidence_count,
+      src.canonical_name as source, dst.canonical_name as target,
+      bool_or(c.status='verified') as has_verified, bool_or(c.status='proposed') as has_proposed
+      from relations r join relation_evidence re on re.relation_id=r.id join claims c on c.id=re.claim_id
+      join entities src on src.id=r.src join entities dst on dst.id=r.dst
+      where r.project_id=cast(:project_id as uuid) and (r.src=cast(:id as uuid) or r.dst=cast(:id as uuid))
+      group by r.id, src.canonical_name, dst.canonical_name order by r.evidence_count desc, r.id"""), {"project_id": project_id, "id": object_id})).mappings().all()
+    relations = [{
+        "id": row["id"],
+        "predicate": row["predicate"],
+        "related_entity": row["target"] if row["src"] == object_id else row["source"],
+        "evidence_count": row["evidence_count"],
+        "state": "verified" if row["has_verified"] else "proposed" if row["has_proposed"] else "unverified",
+    } for row in relation_rows]
+    return {"kind": "node", "object": dict(node), "claims": [], "relations": relations}

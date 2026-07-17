@@ -71,6 +71,10 @@ async def golden_path(monkeypatch: pytest.MonkeyPatch) -> None:
             assert verified.status_code == 200
             graph = (await client.get(f"/api/v1/projects/{project_id}/graph/neighborhood")).json()
             assert any(edge["state"] == "verified" for edge in graph["edges"])
+            material = next(node for node in graph["nodes"] if node["canonical_name"] == "MgH2")
+            inspector = await client.get(f"/api/v1/projects/{project_id}/graph/inspect/{material['id']}")
+            assert inspector.status_code == 200
+            assert inspector.json()["relations"] == [{"id": graph["edges"][0]["id"], "predicate": "has_property", "related_entity": "substitution_energy", "evidence_count": 1, "state": "verified"}]
 
         async with SessionLocal() as session:
             event_types = set((await session.execute(text("select type from events where project_id=cast(:project_id as uuid)"), {"project_id": project_id})).scalars())
