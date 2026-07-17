@@ -15,6 +15,31 @@ from server.infra.db import SessionLocal
 TEMPLATE = yaml.safe_load(Path("packs/hydrogen-storage/templates/substitution_energy_screen.yaml").read_text())
 PROMPT = Path("server/ai/prompts/planner_fill_v1.md").read_text()
 
+
+def parameter_value_schema(parameter: dict[str, Any]) -> dict[str, Any]:
+    if parameter["type"] == "enum_list":
+        return {"type": "array", "minItems": 1, "items": {"type": "string", "enum": parameter["allowed"]}}
+    if parameter["type"] == "int_list":
+        return {"type": "array", "items": {"type": "integer"}}
+    if parameter["type"] == "float":
+        return {"type": "number"}
+    return {"type": "string", "enum": parameter["allowed"]}
+
+
+PARAMETER_ITEM_SCHEMAS = [
+    {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["name", "value", "rationale"],
+        "properties": {
+            "name": {"type": "string", "enum": [parameter["name"]]},
+            "value": parameter_value_schema(parameter),
+            "rationale": {"type": "string", "maxLength": 240},
+        },
+    }
+    for parameter in TEMPLATE["parameters"]
+]
+
 PLAN_FILL_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -24,22 +49,7 @@ PLAN_FILL_SCHEMA: dict[str, Any] = {
             "type": "array",
             "minItems": len(TEMPLATE["parameters"]),
             "maxItems": len(TEMPLATE["parameters"]),
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["name", "value", "rationale"],
-                "properties": {
-                    "name": {"type": "string"},
-                    "value": {
-                        "anyOf": [
-                            {"type": "string"},
-                            {"type": "number"},
-                            {"type": "array", "items": {"type": "integer"}},
-                        ]
-                    },
-                    "rationale": {"type": "string", "maxLength": 240},
-                },
-            },
+            "items": {"anyOf": PARAMETER_ITEM_SCHEMAS},
         }
     },
 }
@@ -63,7 +73,19 @@ def validate_parameters(parameters: list[dict[str, Any]]) -> list[dict[str, Any]
         rule = rules.get(parameter.get("name"))
         assert rule is not None
         value = parameter.get("value")
-        if rule["type"] in {"enum", "enum_list", "int_list"} and value not in rule["allowed"] and not (rule["type"] == "enum_list" and isinstance(value, list) and all(item in rule["allowed"] for item in value)):
+        if rule["type"] == "enum_list":
+            if not isinstance(value, list):
+                if value not in rule["allowed"]:
+                    raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
+                value = [value]
+            if not value or not all(item in rule["allowed"] for item in value):
+                raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
+        elif rule["type"] == "int_list":
+            if not isinstance(value, list):
+                value = [value]
+            if value not in rule["allowed"]:
+                raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
+        elif rule["type"] == "enum" and value not in rule["allowed"]:
             raise ValueError("PLAN_PARAMETER_OUT_OF_RANGE")
         if rule["type"] == "float":
             if value is None:
