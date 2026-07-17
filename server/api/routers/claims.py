@@ -47,7 +47,14 @@ async def get_job(project_id: str, job_id: str, session: AsyncSession = Depends(
 async def list_claims(project_id: str, source_id: str | None = None, session: AsyncSession = Depends(get_session)) -> dict:
     rows = (await session.execute(text("""select c.id::text, c.source_id::text, c.chunk_id::text, c.claim_type, c.text, c.fields, c.supporting_span, c.confidence, c.status, c.trace_id::text
       from claims c where c.project_id=cast(:project_id as uuid) and (cast(:source_id as uuid) is null or c.source_id=cast(:source_id as uuid)) order by c.created_at"""), {"project_id": project_id, "source_id": source_id})).mappings().all()
-    return {"claims": [dict(row) for row in rows]}
+    claims = []
+    for row in rows:
+        claim = dict(row)
+        fields = dict(claim["fields"])
+        fields["entailment_status"] = {"checked": "check: passed", "failed": "check: not confirmed"}.get(fields.get("entailment_status"), fields.get("entailment_status", "unchecked"))
+        claim["fields"] = fields
+        claims.append(claim)
+    return {"claims": claims}
 
 
 @router.post("/claims/{claim_id}/verify")

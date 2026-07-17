@@ -133,16 +133,18 @@ async def run_extraction(project_id: str, source_ids: list[str], job_id: str) ->
 async def run_entailment(project_id: str, job_id: str) -> None:
     """Independent fast-tier check runs after proposed claims are visible."""
     async with SessionLocal() as session:
-        rows = (await session.execute(text("""select id::text, text, supporting_span from claims
-            where project_id=cast(:project_id as uuid) and status='proposed' and coalesce(fields->>'entailment_status','unchecked')='unchecked'"""), {"project_id": project_id})).mappings().all()
+        rows = (await session.execute(text("""select claims.id::text, claims.text, claims.supporting_span, chunks.text as chunk_text
+            from claims join chunks on chunks.id=claims.chunk_id
+            where claims.project_id=cast(:project_id as uuid) and claims.status='proposed'
+            and coalesce(claims.fields->>'entailment_status','unchecked')='unchecked'"""), {"project_id": project_id})).mappings().all()
         for index in range(0, len(rows), 20):
             batch = [dict(row) for row in rows[index : index + 20]]
-            prompt = "For each claim decide only whether its quoted supporting span entails it.\n" + "\n".join(f"ID {item['id']}\nCLAIM: {item['text']}\nQUOTE: {item['supporting_span']['quote']}" for item in batch)
+            prompt = "For each claim decide only whether its full source chunk entails it. The quote is the exact human-facing anchor, but qualifying context may appear elsewhere in the source chunk. Do not use outside knowledge.\n" + "\n".join(f"ID {item['id']}\nCLAIM: {item['text']}\nQUOTE ANCHOR: {item['supporting_span']['quote']}\nSOURCE CHUNK: {item['chunk_text']}" for item in batch)
             try:
                 result = await structured_output(system="You are an independent scientific entailment checker. Do not use outside knowledge.", user=prompt, schema_name="claim_entailment", schema=ENTAILMENT_SCHEMA, tier="fast", task_label="claim entailment checking")
             except Exception:
                 return
-            trace_id = await create_trace(session, project_id, "extractor", "entailment", "extractor/entailment@v1", result.model, "fast", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
+            trace_id = await create_trace(session, project_id, "extractor", "entailment", "extractor/entailment@v2", result.model, "fast", result.output, {"schema_valid": True, "evidence": "full_chunk"}, result.latency_ms, result.tokens_in, result.tokens_out)
             valid_ids = {item["id"] for item in batch}
             for check in result.output["results"]:
                 if check["claim_id"] not in valid_ids:
