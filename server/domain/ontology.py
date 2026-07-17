@@ -68,13 +68,16 @@ def normalized_conditions(value: object) -> dict[str, str | None] | None:
     return normalized
 
 
-def conditions_are_compatible(left: object, right: object) -> bool:
-    """Conservatively compare only measurements of the same qualified system."""
+def conditions_are_compatible(left: object, right: object, left_property: str | None = None, right_property: str | None = None) -> bool:
+    """Compare qualified systems, honoring pack-declared property sensitivities."""
     left_conditions = normalized_conditions(left)
     right_conditions = normalized_conditions(right)
     if left_conditions is None or right_conditions is None:
         return False
-    return all(left_conditions[key] == right_conditions[key] for key in CONDITION_IDENTITY_KEYS)
+    left_insensitive = set(PROPERTIES.get(left_property or "", {}).get("condition_insensitive_to", []))
+    right_insensitive = set(PROPERTIES.get(right_property or "", {}).get("condition_insensitive_to", []))
+    keys = [key for key in CONDITION_IDENTITY_KEYS if key not in left_insensitive.intersection(right_insensitive)]
+    return all(left_conditions[key] == right_conditions[key] for key in keys)
 
 
 def comparable_property_ids(property_id: str) -> set[str]:

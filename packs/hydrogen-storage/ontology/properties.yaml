@@ -4,6 +4,7 @@ properties:
     description: Energy required to release hydrogen from a hydride.
     aliases: [desorption enthalpy, dehydrogenation enthalpy, hydrogen desorption enthalpy]
     comparable_with: { formation_enthalpy: negate }
+    condition_insensitive_to: [catalyst, loading]
   desorption_onset_T:
     unit: degC
     description: Temperature at which hydrogen desorption begins.
@@ -53,6 +54,7 @@ properties:
     description: Enthalpy of forming the hydride from its constituents.
     aliases: [formation enthalpy, hydride formation enthalpy]
     comparable_with: { desorption_enthalpy: negate }
+    condition_insensitive_to: [catalyst, loading]
   decomposition_temperature:
     unit: degC
     description: Temperature at which the material decomposes.

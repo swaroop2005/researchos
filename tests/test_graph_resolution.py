@@ -36,6 +36,14 @@ def test_conflicts_require_identical_structured_conditions() -> None:
     assert not conditions_are_compatible(lhea, {"catalyst": "LHEA"})
 
 
+def test_enthalpy_declares_catalyst_and_loading_insensitive() -> None:
+    pristine = {"catalyst": None, "additive": None, "dopant": None, "loading": None, "treatment": None}
+    catalyzed = {"catalyst": "LHEA", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
+
+    assert conditions_are_compatible(pristine, catalyzed, "desorption_enthalpy", "formation_enthalpy")
+    assert not conditions_are_compatible(pristine, catalyzed, "gravimetric_capacity", "gravimetric_capacity")
+
+
 def test_enthalpy_sign_convention_is_declared_by_the_pack() -> None:
     assert "formation_enthalpy" in comparable_property_ids("desorption_enthalpy")
     assert comparison_transform("desorption_enthalpy", "formation_enthalpy") == "negate"

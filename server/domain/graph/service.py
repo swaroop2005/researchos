@@ -103,9 +103,10 @@ async def match_conflicts(session: AsyncSession, project_id: str, claim_id: str,
         previous = numeric_value(row["fields"])
         if not previous:
             continue
-        if not conditions_are_compatible(fields.get("conditions"), row["fields"].get("conditions")):
+        previous_property = str(row["fields"].get("property"))
+        if not conditions_are_compatible(fields.get("conditions"), row["fields"].get("conditions"), candidate_property, previous_property):
             continue
-        transform = comparison_transform(candidate_property, str(row["fields"].get("property")))
+        transform = comparison_transform(candidate_property, previous_property)
         if transform == "incompatible":
             continue
         comparable = comparable_values(candidate, previous)
