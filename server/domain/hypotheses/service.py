@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import yaml
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +14,7 @@ from server.infra.db import SessionLocal
 
 PROMPT = (Path("server/ai/prompts/hypothesist_draft_v2.md")).read_text()
 NONE_FOUND = "NONE_FOUND_IN_PROJECT"
+TEMPLATE = yaml.safe_load(Path("packs/hydrogen-storage/templates/substitution_energy_screen.yaml").read_text())
 HYPOTHESIS_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -33,13 +35,15 @@ HYPOTHESIS_SCHEMA: dict[str, Any] = {
                     "observable": {
                         "type": "object",
                         "additionalProperties": False,
-                        "required": ["property", "direction", "threshold", "unit", "conditions"],
+                        "required": ["property", "direction", "threshold", "unit", "conditions", "testability", "template_id"],
                         "properties": {
                             "property": {"type": "string"},
                             "direction": {"type": "string", "enum": ["<", "<=", ">", ">=", "="]},
                             "threshold": {"type": "number"},
                             "unit": {"type": "string"},
                             "conditions": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                            "testability": {"type": "string", "enum": ["template_measurable", "not_currently_testable"]},
+                            "template_id": {"anyOf": [{"type": "string", "enum": [TEMPLATE["id"]]}, {"type": "null"}]},
                         },
                     },
                     "test_sketch": {"type": "string"},
@@ -48,6 +52,40 @@ HYPOTHESIS_SCHEMA: dict[str, Any] = {
         }
     },
 }
+
+
+def template_capabilities() -> list[dict[str, Any]]:
+    return [{
+        "id": TEMPLATE["id"],
+        "measurable_property": TEMPLATE["measurable_property"],
+        "measurable_unit": TEMPLATE["measurable_unit"],
+        "description": TEMPLATE["measurable_description"],
+        "parameters": [{key: value for key, value in parameter.items() if key in {"name", "type", "allowed", "minimum", "maximum"}} for parameter in TEMPLATE["parameters"]],
+    }]
+
+
+def observable_is_template_measurable(observable: dict[str, Any]) -> bool:
+    return (
+        observable.get("testability") == "template_measurable"
+        and observable.get("template_id") == TEMPLATE["id"]
+        and observable.get("property") == TEMPLATE["measurable_property"]
+        and observable.get("unit") == TEMPLATE["measurable_unit"]
+    )
+
+
+def validate_draft_testability(candidates: list[dict[str, Any]]) -> None:
+    executable = 0
+    for candidate in candidates:
+        observable = dict(candidate["observable"])
+        marked = observable.get("testability")
+        actual = observable_is_template_measurable(observable)
+        if marked == "template_measurable" and not actual:
+            raise ValueError("HYPOTHESIS_TEMPLATE_MISMATCH")
+        if marked == "not_currently_testable" and observable.get("template_id") is not None:
+            raise ValueError("HYPOTHESIS_TEMPLATE_MISMATCH")
+        executable += int(actual)
+    if not executable:
+        raise ValueError("NO_CURRENTLY_TESTABLE_HYPOTHESIS")
 
 
 async def verified_claims(session: AsyncSession, project_id: str) -> list[dict[str, Any]]:
@@ -93,11 +131,12 @@ async def run_hypothesis_draft(project_id: str, job_id: str, entity_ids: list[st
             await session.execute(text("update agent_jobs set status='running', attempts=attempts+1 where id=cast(:id as uuid)"), {"id": job_id})
             await emit_event(session, project_id, "job.status", "agent:hypothesist", "agent_job", job_id, {"status": "running"})
             claims = await verified_claims(session, project_id)
-            context = "GRAPH REGION: " + json.dumps({"entity_ids": entity_ids}) + "\nVERIFIED CLAIMS (contradictions first):\n" + json.dumps(claims)
+            context = "GRAPH REGION: " + json.dumps({"entity_ids": entity_ids}) + "\nAVAILABLE EXPERIMENT TEMPLATES:\n" + json.dumps(template_capabilities()) + "\nVERIFIED CLAIMS (contradictions first):\n" + json.dumps(claims)
             result = await structured_output(system=PROMPT, user=context, schema_name="hypothesis_draft", schema=HYPOTHESIS_SCHEMA, tier="reasoning", task_label="hypothesis drafting")
             trace_id = await create_trace(session, project_id, "hypothesist", "draft", "hypothesist/draft@v2", result.model, "reasoning", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
             # Preserve the LLM call even if a subsequent grounding check rejects the draft.
             await session.commit()
+            validate_draft_testability(result.output["hypotheses"])
             ids = [await save_hypothesis(session, project_id, candidate, trace_id) for candidate in result.output["hypotheses"]]
             await session.execute(text("update agent_jobs set status='completed', trace_id=cast(:trace_id as uuid) where id=cast(:id as uuid)"), {"id": job_id, "trace_id": trace_id})
             await emit_event(session, project_id, "job.status", "agent:hypothesist", "agent_job", job_id, {"status": "completed", "hypothesis_ids": ids})

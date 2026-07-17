@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from server.domain.hypotheses.service import validate_evidence
+from server.domain.hypotheses.service import TEMPLATE, validate_draft_testability, validate_evidence
 
 
 class ScalarResult:
@@ -40,3 +40,12 @@ def test_hypothesis_evidence_accepts_only_verified_claims() -> None:
 
 def test_hypothesis_evidence_fails_when_more_than_thirty_percent_is_stripped() -> None:
     asyncio.run(over_stripped_evidence())
+
+
+def test_drafts_require_at_least_one_template_measurable_observable() -> None:
+    executable = {"observable": {"property": "substitution_energy", "unit": "eV", "testability": "template_measurable", "template_id": TEMPLATE["id"]}}
+    deferred = {"observable": {"property": "formation_enthalpy", "unit": "kJ/mol_H2", "testability": "not_currently_testable", "template_id": None}}
+
+    validate_draft_testability([executable, deferred])
+    with pytest.raises(ValueError, match="NO_CURRENTLY_TESTABLE_HYPOTHESIS"):
+        validate_draft_testability([deferred])

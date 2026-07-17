@@ -1,6 +1,9 @@
 id: substitution_energy_screen
 title: MgH2 substitution-energy screen
 fidelity: ml_potential
+measurable_property: substitution_energy
+measurable_unit: eV
+measurable_description: Energy cost of substituting one supported dopant into MgH2.
 parameters:
   - name: dopants
     type: enum_list

@@ -31,7 +31,12 @@ class ExecuteRequest(BaseModel):
 
 @router.post("/plans", status_code=201)
 async def create(project_id: str, payload: PlanCreate, background_tasks: BackgroundTasks, session: AsyncSession = Depends(get_session)) -> dict:
-    plan_id = await create_plan(session, project_id, payload.hypothesis_id, payload.fidelity)
+    try:
+        plan_id = await create_plan(session, project_id, payload.hypothesis_id, payload.fidelity)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(409, detail={"code": str(error)}) from error
     job_id = str(uuid.uuid4())
     await session.execute(text("""insert into agent_jobs (id, project_id, agent, focus) values
       (cast(:id as uuid), cast(:project_id as uuid), 'planner', cast(:focus as jsonb))"""), {"id": job_id, "project_id": project_id, "focus": json.dumps({"plan_id": plan_id, "template": "substitution_energy_screen"})})

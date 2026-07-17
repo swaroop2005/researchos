@@ -101,6 +101,17 @@ def validate_parameters(parameters: list[dict[str, Any]]) -> list[dict[str, Any]
 
 
 async def create_plan(session: AsyncSession, project_id: str, hypothesis_id: str, fidelity: str = "ml_potential") -> str:
+    hypothesis = (await session.execute(text("select observable from hypotheses where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)"), {"id": hypothesis_id, "project_id": project_id})).mappings().first()
+    if not hypothesis:
+        raise LookupError("Hypothesis not found")
+    observable = dict(hypothesis["observable"] or {})
+    if not (
+        observable.get("testability") == "template_measurable"
+        and observable.get("template_id") == TEMPLATE["id"]
+        and observable.get("property") == TEMPLATE["measurable_property"]
+        and observable.get("unit") == TEMPLATE["measurable_unit"]
+    ):
+        raise ValueError("HYPOTHESIS_NOT_CURRENTLY_TESTABLE")
     plan_id = str(uuid.uuid4())
     parameters = default_parameters(fidelity)
     await session.execute(text("""insert into experiment_plans (id, project_id, hypothesis_id, template_id, fidelity, parameters, status, created_by)
