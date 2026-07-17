@@ -9,6 +9,7 @@ from server.api.routers.stream import router as stream_router
 from server.api.routers.graph import router as graph_router
 from server.api.routers.hypotheses import router as hypotheses_router
 from server.api.routers.plans import router as plans_router
+from server.api.routers.replay import router as replay_router
 from server.infra.config import settings
 
 
@@ -25,6 +26,7 @@ app.include_router(stream_router)
 app.include_router(graph_router)
 app.include_router(hypotheses_router)
 app.include_router(plans_router)
+app.include_router(replay_router)
 
 
 @app.get("/health", tags=["system"])
