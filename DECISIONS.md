@@ -16,3 +16,4 @@
 ## M7
 
 - Knowledge Graph and Research Replay construct graphology graphs with `multi: true`. The MVP intentionally shows parallel property and contradiction edges for the same entity pair; simple graphs reject that legitimate evidence state and crash the client.
+- The project question appears once as the workspace-header eyebrow, not again in the left rail. This preserves its ambient role without duplicating the same long question on every surface.

@@ -17,9 +17,38 @@ class GatewayResult:
     tokens_out: int | None
 
 
+def strict_schema_errors(schema: dict[str, Any], path: str = "$") -> list[str]:
+    """Return OpenAI strict-json-schema violations before making a model call."""
+    errors: list[str] = []
+    schema_type = schema.get("type")
+    is_object = schema_type == "object" or isinstance(schema_type, list) and "object" in schema_type
+    if is_object:
+        if schema.get("additionalProperties") is not False:
+            errors.append(f"{path}: object must set additionalProperties to false")
+        properties = schema.get("properties", {})
+        required = set(schema.get("required", []))
+        missing_required = set(properties) - required
+        if missing_required:
+            errors.append(f"{path}: strict objects must require every property ({', '.join(sorted(missing_required))})")
+        for name, child in properties.items():
+            if isinstance(child, dict):
+                errors.extend(strict_schema_errors(child, f"{path}.properties.{name}"))
+    items = schema.get("items")
+    if isinstance(items, dict):
+        errors.extend(strict_schema_errors(items, f"{path}.items"))
+    for keyword in ("anyOf", "allOf", "oneOf"):
+        for index, child in enumerate(schema.get(keyword, [])):
+            if isinstance(child, dict):
+                errors.extend(strict_schema_errors(child, f"{path}.{keyword}[{index}]"))
+    return errors
+
+
 async def structured_output(*, system: str, user: str, schema_name: str, schema: dict[str, Any], tier: str, task_label: str = "AI generation") -> GatewayResult:
     if not settings.openai_api_key:
         raise RuntimeError(f"OPENAI_API_KEY is required for {task_label}")
+    errors = strict_schema_errors(schema)
+    if errors:
+        raise ValueError(f"Invalid strict JSON schema for {schema_name}: {'; '.join(errors)}")
     model = settings.tier_reasoning if tier == "reasoning" else settings.tier_fast
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     started = time.perf_counter()

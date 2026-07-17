@@ -7,3 +7,4 @@ Rules:
 4. Prefer fewer high-confidence claims. An empty claims array is valid.
 5. Claim types are measurement, synthesis, comparison, limitation, open_question, and finding.
 6. For measurements, use material, property, value, unit, uncertainty, conditions, and method_class when stated.
+7. The output schema requires every `fields` key. Use null for unavailable scalar values and [] for flags; put conditions in one concise string when stated.

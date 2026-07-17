@@ -13,7 +13,41 @@ from server.infra.db import SessionLocal
 
 PROMPT = (Path("server/ai/prompts/hypothesist_draft_v2.md")).read_text()
 NONE_FOUND = "NONE_FOUND_IN_PROJECT"
-HYPOTHESIS_SCHEMA: dict[str, Any] = {"type": "object", "additionalProperties": False, "required": ["hypotheses"], "properties": {"hypotheses": {"type": "array", "maxItems": 3, "items": {"type": "object", "additionalProperties": False, "required": ["statement", "mechanism", "evidence_for", "evidence_against", "observable", "test_sketch"], "properties": {"statement": {"type": "string"}, "mechanism": {"type": "string"}, "evidence_for": {"type": "array", "items": {"type": "string"}}, "evidence_against": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "observable": {"type": "object", "additionalProperties": False, "required": ["property", "direction", "threshold", "unit"], "properties": {"property": {"type": "string"}, "direction": {"type": "string", "enum": ["<", "<=", ">", ">=", "="]}, "threshold": {"type": "number"}, "unit": {"type": "string"}, "conditions": {"type": "object", "additionalProperties": True}}}, "test_sketch": {"type": "string"}}}}}}
+HYPOTHESIS_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["hypotheses"],
+    "properties": {
+        "hypotheses": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["statement", "mechanism", "evidence_for", "evidence_against", "observable", "test_sketch"],
+                "properties": {
+                    "statement": {"type": "string"},
+                    "mechanism": {"type": "string"},
+                    "evidence_for": {"type": "array", "items": {"type": "string"}},
+                    "evidence_against": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                    "observable": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["property", "direction", "threshold", "unit", "conditions"],
+                        "properties": {
+                            "property": {"type": "string"},
+                            "direction": {"type": "string", "enum": ["<", "<=", ">", ">=", "="]},
+                            "threshold": {"type": "number"},
+                            "unit": {"type": "string"},
+                            "conditions": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                        },
+                    },
+                    "test_sketch": {"type": "string"},
+                },
+            },
+        }
+    },
+}
 
 
 async def verified_claims(session: AsyncSession, project_id: str) -> list[dict[str, Any]]:

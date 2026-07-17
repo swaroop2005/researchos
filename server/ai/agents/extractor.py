@@ -11,12 +11,49 @@ from server.domain.sources.service import emit_event
 from server.infra.db import SessionLocal
 
 PROMPT = (Path(__file__).parents[1] / "prompts" / "extractor_claims_v3.md").read_text()
+NULLABLE_STRING = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+NULLABLE_NUMBER = {"anyOf": [{"type": "number"}, {"type": "null"}]}
 EXTRACTION_SCHEMA: dict[str, Any] = {
-    "type": "object", "additionalProperties": False, "required": ["claims"], "properties": {
-        "claims": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["chunk_id", "claim_type", "text", "fields", "supporting_span", "confidence"], "properties": {
-            "chunk_id": {"type": "string"}, "claim_type": {"type": "string", "enum": ["measurement", "synthesis", "comparison", "limitation", "open_question", "finding"]}, "text": {"type": "string"}, "fields": {"type": "object", "additionalProperties": True}, "supporting_span": {"type": "object", "additionalProperties": False, "required": ["quote"], "properties": {"quote": {"type": "string"}}}, "confidence": {"type": "number"}
-        }}}
-    }
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["claims"],
+    "properties": {
+        "claims": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["chunk_id", "claim_type", "text", "fields", "supporting_span", "confidence"],
+                "properties": {
+                    "chunk_id": {"type": "string"},
+                    "claim_type": {"type": "string", "enum": ["measurement", "synthesis", "comparison", "limitation", "open_question", "finding"]},
+                    "text": {"type": "string"},
+                    "fields": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["material", "property", "value", "unit", "uncertainty", "conditions", "method_class", "flags"],
+                        "properties": {
+                            "material": NULLABLE_STRING,
+                            "property": NULLABLE_STRING,
+                            "value": NULLABLE_NUMBER,
+                            "unit": NULLABLE_STRING,
+                            "uncertainty": NULLABLE_NUMBER,
+                            "conditions": NULLABLE_STRING,
+                            "method_class": NULLABLE_STRING,
+                            "flags": {"type": "array", "items": {"type": "string"}},
+                        },
+                    },
+                    "supporting_span": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["quote"],
+                        "properties": {"quote": {"type": "string"}},
+                    },
+                    "confidence": {"type": "number"},
+                },
+            },
+        }
+    },
 }
 ENTAILMENT_SCHEMA: dict[str, Any] = {"type": "object", "additionalProperties": False, "required": ["results"], "properties": {"results": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["claim_id", "entailed"], "properties": {"claim_id": {"type": "string"}, "entailed": {"type": "boolean"}}}}}}
 
