@@ -7,13 +7,24 @@ from sqlalchemy import text
 
 from server.ai.gateway import structured_output
 from server.domain.claims.service import create_agent_claim, create_trace
-from server.domain.ontology import PROPERTIES, UNMAPPABLE, extraction_property_context
+from server.domain.ontology import CONDITION_KEYS, PROPERTIES, UNMAPPABLE, extraction_property_context
 from server.domain.sources.service import emit_event
 from server.infra.db import SessionLocal
 
 PROMPT = (Path(__file__).parents[1] / "prompts" / "extractor_claims_v3.md").read_text()
 NULLABLE_STRING = {"anyOf": [{"type": "string"}, {"type": "null"}]}
 NULLABLE_NUMBER = {"anyOf": [{"type": "number"}, {"type": "null"}]}
+CONDITIONS_SCHEMA = {
+    "anyOf": [
+        {
+            "type": "object",
+            "additionalProperties": False,
+            "required": list(CONDITION_KEYS),
+            "properties": {key: NULLABLE_STRING for key in CONDITION_KEYS},
+        },
+        {"type": "null"},
+    ]
+}
 EXTRACTION_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -39,7 +50,7 @@ EXTRACTION_SCHEMA: dict[str, Any] = {
                             "value": NULLABLE_NUMBER,
                             "unit": NULLABLE_STRING,
                             "uncertainty": NULLABLE_NUMBER,
-                            "conditions": NULLABLE_STRING,
+                            "conditions": CONDITIONS_SCHEMA,
                             "method_class": NULLABLE_STRING,
                             "flags": {"type": "array", "items": {"type": "string"}},
                         },

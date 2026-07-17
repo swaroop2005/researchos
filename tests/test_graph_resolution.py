@@ -1,7 +1,7 @@
 import pytest
 
 from server.domain.graph.service import canonical_material, canonical_property, comparable_values
-from server.domain.ontology import unit_is_compatible
+from server.domain.ontology import conditions_are_compatible, unit_is_compatible
 
 
 def test_material_aliases_resolve_deterministically() -> None:
@@ -17,6 +17,21 @@ def test_property_aliases_and_units_resolve_against_the_pack() -> None:
     assert unit_is_compatible("desorption_onset_T", "degC")
     assert not unit_is_compatible("desorption_onset_T", "wt%")
     assert not unit_is_compatible("gravimetric_capacity", "degC")
+    assert canonical_property({"property": "absorbed capacity"}) == "absorbed_hydrogen_capacity"
+    assert canonical_property({"property": "total storage capacity"}) == "total_hydrogen_storage_capacity"
+
+
+def test_conflicts_require_identical_structured_conditions() -> None:
+    pristine = {"catalyst": None, "additive": None, "dopant": None, "loading": None, "treatment": None}
+    lhea = {"catalyst": "LHEA", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
+    lhea_same = {"catalyst": "lhea", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
+    ws2 = {"catalyst": "WS2", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
+
+    assert conditions_are_compatible(pristine, pristine)
+    assert conditions_are_compatible(lhea, lhea_same)
+    assert not conditions_are_compatible(pristine, lhea)
+    assert not conditions_are_compatible(lhea, ws2)
+    assert not conditions_are_compatible(lhea, {"catalyst": "LHEA"})
 
 
 def test_energy_claims_are_compared_in_one_unit() -> None:

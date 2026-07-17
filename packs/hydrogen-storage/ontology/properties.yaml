@@ -14,7 +14,19 @@ properties:
   gravimetric_capacity:
     unit: wt%
     description: Hydrogen stored or released as mass percent of the material.
-    aliases: [gravimetric capacity, hydrogen desorption capacity, hydrogen storage capacity, reversible hydrogen capacity]
+    aliases: [gravimetric capacity, reversible hydrogen capacity]
+  absorbed_hydrogen_capacity:
+    unit: wt%
+    description: Hydrogen absorbed by the sample during a stated uptake cycle.
+    aliases: [absorbed capacity, absorbed hydrogen capacity, hydrogen absorption capacity, absorption capacity]
+  desorbed_hydrogen_capacity:
+    unit: wt%
+    description: Hydrogen released by the sample during a stated desorption cycle.
+    aliases: [desorbed capacity, desorbed hydrogen capacity, hydrogen desorption capacity]
+  total_hydrogen_storage_capacity:
+    unit: wt%
+    description: Total hydrogen-storage capacity of the material, not a single cycle's absorbed amount.
+    aliases: [total capacity, total storage capacity, total hydrogen storage capacity, hydrogen storage capacity]
   absorption_enthalpy:
     unit: kJ/mol_H2
     description: Energy change associated with absorbing hydrogen.

@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.domain.claims.service import convert_energy
-from server.domain.ontology import canonical_property as canonical_property_id
+from server.domain.ontology import canonical_property as canonical_property_id, conditions_are_compatible
 from server.domain.sources.service import emit_event
 
 
@@ -92,6 +92,8 @@ async def match_conflicts(session: AsyncSession, project_id: str, claim_id: str,
     for row in rows:
         previous = numeric_value(row["fields"])
         if not previous:
+            continue
+        if not conditions_are_compatible(fields.get("conditions"), row["fields"].get("conditions")):
             continue
         comparable = comparable_values(candidate, previous)
         if not comparable:

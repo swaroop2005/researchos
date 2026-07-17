@@ -10,6 +10,7 @@ PROPERTIES: dict[str, dict[str, Any]] = yaml.safe_load(
     (Path("packs/hydrogen-storage/ontology/properties.yaml")).read_text()
 )["properties"]
 UNMAPPABLE = "UNMAPPABLE"
+CONDITION_KEYS = ("catalyst", "additive", "dopant", "loading", "treatment")
 
 
 def normalize_property_name(value: str) -> str:
@@ -34,6 +35,8 @@ def canonical_property(value: object) -> str | None:
 def unit_is_compatible(property_id: str | None, unit: object) -> bool:
     if property_id in {None, UNMAPPABLE} or unit is None:
         return True
+    if property_id not in PROPERTIES:
+        return False
     expected = PROPERTIES[property_id]["unit"]
     actual = str(unit)
     if actual == expected:
@@ -49,3 +52,25 @@ def extraction_property_context() -> str:
         lines.append(f"- {property_id} [{details['unit']}]: {details['description']} (maps: {aliases})")
     lines.append(f"If no item applies, set property to {UNMAPPABLE}.")
     return "\n".join(lines)
+
+
+def normalized_conditions(value: object) -> dict[str, str | None] | None:
+    """Return the structured qualifier shape, or None for legacy/free-text data."""
+    if value is None:
+        return {key: None for key in CONDITION_KEYS}
+    if not isinstance(value, dict):
+        return None
+    normalized: dict[str, str | None] = {}
+    for key in CONDITION_KEYS:
+        item = value.get(key)
+        normalized[key] = " ".join(str(item).lower().split()) if item is not None else None
+    return normalized
+
+
+def conditions_are_compatible(left: object, right: object) -> bool:
+    """Conservatively compare only measurements of the same qualified system."""
+    left_conditions = normalized_conditions(left)
+    right_conditions = normalized_conditions(right)
+    if left_conditions is None or right_conditions is None:
+        return False
+    return all(left_conditions[key] == right_conditions[key] for key in CONDITION_KEYS)
