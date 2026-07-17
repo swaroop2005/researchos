@@ -19,8 +19,10 @@ async def inspect(project_id: str, object_type: str, object_id: str, session: As
         "source": "select title, authors, year, venue, external_ids from sources where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
         "claim": "select c.text, c.status, c.supporting_span, c.fields, s.title as source_title from claims c join sources s on s.id=c.source_id where c.id=cast(:id as uuid) and c.project_id=cast(:project_id as uuid)",
         "hypothesis": "select statement, mechanism, observable, status from hypotheses where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
+        "experiment_plan": "select template_id, fidelity, parameters, outcome_map, status from experiment_plans where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
         "run": "select status, adapter, fidelity, params, failure, started_at, finished_at from runs where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
         "result": "select value, unit, uncertainty, fidelity, ext from results where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
+        "agent_job": "select agent, focus, status, attempts, trace_id::text, error from agent_jobs where id=cast(:id as uuid) and project_id=cast(:project_id as uuid)",
     }
     query = queries.get(object_type)
     if not query:
