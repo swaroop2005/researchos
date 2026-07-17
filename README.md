@@ -58,10 +58,8 @@ Grounding is enforced server-side: quoted spans must occur verbatim in the refer
 
 Codex implemented the scaffold, schema, ingestion pipeline, extraction/verification plumbing, graph materializer, planner, MACE worker integration, result comparison, and replay projection. Product direction, scientific constraints, prompt intent, verification interaction design, physics validation, and demo choreography were reviewed by the team.
 
-```text
-TODO(product owner): add the canonical Codex /feedback session ID and a concise
-human-authored account of the review checkpoints before submission.
-```
+
+Canonical Codex `/feedback` session ID: `019f5ff1-8c19-73c1-aaf2-1a5e7ff5b8e8`.
 
 ## FAQ
 
