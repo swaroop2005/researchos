@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const projectId = "00000000-0000-0000-0000-000000000010";
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Evidence = { id: string; stance: "supports" | "contradicts"; text: string; status: string };
 type Hypothesis = { id: string; statement: string; mechanism: string; observable: { property: string; direction: string; threshold: number; unit: string; evidence_against_none?: boolean }; status: string; evidence: Evidence[] };
+const hypothesisSignature = (hypothesis: Hypothesis) => JSON.stringify({ statement: hypothesis.statement, mechanism: hypothesis.mechanism, observable: hypothesis.observable });
 
 export function HypothesisWorkspace() {
-  const [hypotheses, setHypotheses] = useState<Hypothesis[]>([]); const [selected, setSelected] = useState<Hypothesis | null>(null); const [busy, setBusy] = useState(false); const [planning, setPlanning] = useState(false);
-  const refresh = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}/hypotheses`); if (response.ok) { const next = (await response.json()).hypotheses as Hypothesis[]; setHypotheses(next); setSelected((current) => next.find((item) => item.id === current?.id) ?? next[0] ?? null); } };
+  const [hypotheses, setHypotheses] = useState<Hypothesis[]>([]); const [selected, setSelected] = useState<Hypothesis | null>(null); const [busy, setBusy] = useState(false); const [planning, setPlanning] = useState(false); const serverSignatures = useRef<Record<string, string>>({}); const dirtyHypothesisId = useRef<string | null>(null);
+  const refresh = async () => { const response = await fetch(`${api}/api/v1/projects/${projectId}/hypotheses`); if (response.ok) { const next = (await response.json()).hypotheses as Hypothesis[]; const previousSignatures = serverSignatures.current; const nextSignatures = Object.fromEntries(next.map((hypothesis) => [hypothesis.id, hypothesisSignature(hypothesis)])); setHypotheses(next); setSelected((current) => { if (current && dirtyHypothesisId.current === current.id) return current; if (current && previousSignatures[current.id] && hypothesisSignature(current) !== previousSignatures[current.id]) { dirtyHypothesisId.current = current.id; return current; } return next.find((item) => item.id === current?.id) ?? next[0] ?? null; }); serverSignatures.current = nextSignatures; } };
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 2500); return () => window.clearInterval(timer); }, []);
   const draft = async () => { setBusy(true); await fetch(`${api}/api/v1/projects/${projectId}/hypotheses/draft`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ entity_ids: [] }) }); setBusy(false); };
-  const save = async () => { if (!selected) return; await fetch(`${api}/api/v1/projects/${projectId}/hypotheses/${selected.id}/edit`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ statement: selected.statement, mechanism: selected.mechanism, observable: selected.observable }) }); await refresh(); };
+  const save = async () => { if (!selected) return; const response = await fetch(`${api}/api/v1/projects/${projectId}/hypotheses/${selected.id}/edit`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ statement: selected.statement, mechanism: selected.mechanism, observable: selected.observable }) }); if (response.ok) { dirtyHypothesisId.current = null; serverSignatures.current[selected.id] = hypothesisSignature(selected); } await refresh(); };
   const activate = async () => { if (!selected) return; await fetch(`${api}/api/v1/projects/${projectId}/hypotheses/${selected.id}/activate`, { method: "POST" }); await refresh(); };
   const planExperiment = async () => { if (!selected || selected.status !== "active") return; setPlanning(true); const response = await fetch(`${api}/api/v1/projects/${projectId}/plans`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hypothesis_id: selected.id, fidelity: "ml_potential" }) }); setPlanning(false); if (response.ok) window.dispatchEvent(new Event("researchos:open-planner")); };
   const against = selected?.evidence.filter((item) => item.stance === "contradicts") ?? []; const support = selected?.evidence.filter((item) => item.stance === "supports") ?? [];
