@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from server.domain.claims.service import convert_energy, normalized_span_offsets, parse_numeric_quote, validate_span
+from server.domain.claims.service import convert_energy, normalized_span_offsets, parse_numeric_quote, same_measurement_identity, validate_span
 
 
 def test_supporting_quote_must_be_verbatim() -> None:
@@ -17,6 +17,15 @@ def test_supporting_quote_allows_whitespace_normalization_and_keeps_original_off
     assert normalized_span_offsets(chunk, quote) == (chunk.index("the"), chunk.index(". Suffix") + 1)
     assert validate_span(chunk, quote)
     assert not validate_span(chunk, "the desorption enthalpy was 75.0 kJ mol−1 H2.")
+
+
+def test_same_source_measurement_identity_deduplicates_overlapping_windows() -> None:
+    first = {"property": "desorbed_hydrogen_capacity", "value": 3.72, "unit": "wt%", "conditions": {"catalyst": "WS2", "additive": None, "dopant": None, "loading": None, "treatment": "first wording"}}
+    duplicate = {**first, "conditions": {**first["conditions"], "treatment": "FIRST   WORDING"}}
+    changed = {**first, "value": 3.73}
+
+    assert same_measurement_identity(first, duplicate)
+    assert not same_measurement_identity(first, changed)
 
 
 def test_numeric_quote_is_deterministically_parsed() -> None:

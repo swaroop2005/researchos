@@ -1,7 +1,7 @@
 import pytest
 
-from server.domain.graph.service import canonical_material, canonical_property, comparable_values
-from server.domain.ontology import conditions_are_compatible, unit_is_compatible
+from server.domain.graph.service import apply_transform, canonical_material, canonical_property, comparable_values
+from server.domain.ontology import comparable_property_ids, comparison_transform, conditions_are_compatible, unit_is_compatible
 
 
 def test_material_aliases_resolve_deterministically() -> None:
@@ -26,12 +26,22 @@ def test_conflicts_require_identical_structured_conditions() -> None:
     lhea = {"catalyst": "LHEA", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
     lhea_same = {"catalyst": "lhea", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
     ws2 = {"catalyst": "WS2", "additive": None, "dopant": None, "loading": "7%", "treatment": None}
+    different_treatment = {**pristine, "treatment": "absorption at 300 C under 13 atm H2"}
 
     assert conditions_are_compatible(pristine, pristine)
+    assert conditions_are_compatible(pristine, different_treatment)
     assert conditions_are_compatible(lhea, lhea_same)
     assert not conditions_are_compatible(pristine, lhea)
     assert not conditions_are_compatible(lhea, ws2)
     assert not conditions_are_compatible(lhea, {"catalyst": "LHEA"})
+
+
+def test_enthalpy_sign_convention_is_declared_by_the_pack() -> None:
+    assert "formation_enthalpy" in comparable_property_ids("desorption_enthalpy")
+    assert comparison_transform("desorption_enthalpy", "formation_enthalpy") == "negate"
+    comparable = comparable_values((78.45, "kJ/mol_H2", None), (-52.77, "kJ/mol_H2", None))
+    assert comparable is not None
+    assert apply_transform(comparable[1], "negate") == 52.77
 
 
 def test_energy_claims_are_compared_in_one_unit() -> None:

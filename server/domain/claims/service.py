@@ -8,7 +8,7 @@ from pint import UnitRegistry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from server.domain.ontology import UNMAPPABLE, canonical_property, unit_is_compatible
+from server.domain.ontology import UNMAPPABLE, canonical_property, normalized_conditions, unit_is_compatible
 from server.domain.sources.service import DEV_USER_ID, emit_event
 
 NUMBER = re.compile(r"(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?:±\s*(?P<uncertainty>\d+(?:\.\d+)?))?\s*(?P<unit>kJ\s*(?:mol[−-]?1|/mol(?:_H2)?|mol-1\s*H2)|eV|wt\s*%|°C|degC)", re.IGNORECASE)
@@ -90,6 +90,33 @@ def validate_span(chunk_text: str, quote: str) -> bool:
     return normalized_span_offsets(chunk_text, quote) is not None
 
 
+def numeric_value_for_dedup(fields: dict[str, Any]) -> tuple[float, str] | None:
+    try:
+        return float(fields["value"]), str(fields["unit"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def same_measurement_identity(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    """Identity used only to merge overlapping extraction claims from one source."""
+    return (
+        left.get("property") == right.get("property")
+        and numeric_value_for_dedup(left) == numeric_value_for_dedup(right)
+        and normalized_conditions(left.get("conditions")) == normalized_conditions(right.get("conditions"))
+    )
+
+
+async def duplicate_measurement_claim(session: AsyncSession, source_id: str, fields: dict[str, Any]) -> str | None:
+    if fields.get("property") in {None, UNMAPPABLE} or numeric_value_for_dedup(fields) is None:
+        return None
+    rows = (await session.execute(text("""select id::text, fields from claims
+      where source_id=cast(:source_id as uuid) and claim_type='measurement' and status in ('proposed','verified')"""), {"source_id": source_id})).mappings().all()
+    for row in rows:
+        if same_measurement_identity(fields, dict(row["fields"] or {})):
+            return str(row["id"])
+    return None
+
+
 async def create_trace(session: AsyncSession, project_id: str, agent: str, task: str, prompt_version: str, model: str, tier: str, output: dict[str, Any], validation: dict[str, Any], latency_ms: int | None = None, tokens_in: int | None = None, tokens_out: int | None = None) -> str:
     trace_id = str(uuid.uuid4())
     await session.execute(text("""insert into traces (id, project_id, agent, task, prompt_version, model, tier, context_manifest, output, validation, latency_ms, tokens_in, tokens_out)
@@ -125,6 +152,10 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
         flags.append("span_invalid")
     fields["flags"] = flags
     fields["entailment_status"] = "unchecked"
+    if span_valid and "property_unit_mismatch" not in flags and candidate.get("claim_type") == "measurement":
+        duplicate_id = await duplicate_measurement_claim(session, source_id, fields)
+        if duplicate_id:
+            return duplicate_id
     claim_id = str(uuid.uuid4())
     status = "proposed" if span_valid and "property_unit_mismatch" not in flags else "flagged"
     start, end = offsets if offsets is not None else (-1, -1)

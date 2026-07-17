@@ -11,6 +11,7 @@ PROPERTIES: dict[str, dict[str, Any]] = yaml.safe_load(
 )["properties"]
 UNMAPPABLE = "UNMAPPABLE"
 CONDITION_KEYS = ("catalyst", "additive", "dopant", "loading", "treatment")
+CONDITION_IDENTITY_KEYS = ("catalyst", "additive", "dopant", "loading")
 
 
 def normalize_property_name(value: str) -> str:
@@ -73,4 +74,17 @@ def conditions_are_compatible(left: object, right: object) -> bool:
     right_conditions = normalized_conditions(right)
     if left_conditions is None or right_conditions is None:
         return False
-    return all(left_conditions[key] == right_conditions[key] for key in CONDITION_KEYS)
+    return all(left_conditions[key] == right_conditions[key] for key in CONDITION_IDENTITY_KEYS)
+
+
+def comparable_property_ids(property_id: str) -> set[str]:
+    if property_id not in PROPERTIES:
+        return {property_id}
+    return {property_id, *PROPERTIES[property_id].get("comparable_with", {})}
+
+
+def comparison_transform(left_property: str, right_property: str) -> str:
+    """Return the pack-declared transform for the right value into the left convention."""
+    if left_property == right_property:
+        return "identity"
+    return str(PROPERTIES.get(left_property, {}).get("comparable_with", {}).get(right_property, "incompatible"))

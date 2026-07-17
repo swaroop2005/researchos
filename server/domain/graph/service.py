@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.domain.claims.service import convert_energy
-from server.domain.ontology import canonical_property as canonical_property_id, conditions_are_compatible
+from server.domain.ontology import canonical_property as canonical_property_id, comparable_property_ids, comparison_transform, conditions_are_compatible
 from server.domain.sources.service import emit_event
 
 
@@ -82,12 +82,22 @@ def comparable_values(left: tuple[float, str, float | None], right: tuple[float,
     return value_a, value_b, uncertainty_a, uncertainty_b
 
 
-async def match_conflicts(session: AsyncSession, project_id: str, claim_id: str, material_id: str, property_id: str, fields: dict[str, Any]) -> int:
+def apply_transform(value: float, transform: str) -> float | None:
+    if transform == "identity":
+        return value
+    if transform == "negate":
+        return -value
+    return None
+
+
+async def match_conflicts(session: AsyncSession, project_id: str, claim_id: str, material_id: str, fields: dict[str, Any]) -> int:
     candidate = numeric_value(fields)
-    if not candidate:
+    candidate_property = fields.get("property")
+    if not candidate or not isinstance(candidate_property, str):
         return 0
     rows = (await session.execute(text("""select id::text, fields from claims where project_id=cast(:project_id as uuid)
-       and id != cast(:claim_id as uuid) and status != 'rejected' and fields->>'material_entity_id'=:material_id and fields->>'property_entity_id'=:property_id"""), {"project_id": project_id, "claim_id": claim_id, "material_id": material_id, "property_id": property_id})).mappings().all()
+       and id != cast(:claim_id as uuid) and status != 'rejected' and fields->>'material_entity_id'=:material_id
+       and fields->>'property'=any(cast(:properties as text[]))"""), {"project_id": project_id, "claim_id": claim_id, "material_id": material_id, "properties": list(comparable_property_ids(candidate_property))})).mappings().all()
     created = 0
     for row in rows:
         previous = numeric_value(row["fields"])
@@ -95,10 +105,17 @@ async def match_conflicts(session: AsyncSession, project_id: str, claim_id: str,
             continue
         if not conditions_are_compatible(fields.get("conditions"), row["fields"].get("conditions")):
             continue
+        transform = comparison_transform(candidate_property, str(row["fields"].get("property")))
+        if transform == "incompatible":
+            continue
         comparable = comparable_values(candidate, previous)
         if not comparable:
             continue
         current, prior, current_sigma, prior_sigma = comparable
+        transformed_prior = apply_transform(prior, transform)
+        if transformed_prior is None:
+            continue
+        prior = transformed_prior
         relative = abs(current - prior) / max(abs(current), abs(prior), 1e-9)
         sigma_conflict = current_sigma is not None and prior_sigma is not None and abs(current - prior) > 2 * math.sqrt(current_sigma**2 + prior_sigma**2)
         if relative <= 0.15 and not sigma_conflict:
@@ -140,5 +157,5 @@ async def materialize_claim(session: AsyncSession, project_id: str, claim_id: st
     if evidence.rowcount:
         await session.execute(text("update relations set evidence_count=evidence_count+1 where id=cast(:id as uuid)"), {"id": relation["id"]})
     await emit_event(session, project_id, "relation.updated", "agent:cartographer", "relation", relation["id"], {"claim_id": claim_id, "claim_status": claim["status"]})
-    conflicts = await match_conflicts(session, project_id, claim_id, material_id, property_id, fields)
+    conflicts = await match_conflicts(session, project_id, claim_id, material_id, fields)
     await emit_event(session, project_id, "graph.updated", "agent:cartographer", "relation", relation["id"], {"claim_id": claim_id, "conflicts": conflicts})
