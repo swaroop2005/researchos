@@ -8,7 +8,7 @@ from pint import UnitRegistry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from server.domain.ontology import UNMAPPABLE, canonical_property, normalized_conditions, unit_is_compatible
+from server.domain.ontology import UNMAPPABLE, canonical_property, canonical_unit, normalized_conditions, unit_is_compatible
 from server.domain.sources.service import DEV_USER_ID, emit_event
 
 NUMBER = re.compile(r"(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?:±\s*(?P<uncertainty>\d+(?:\.\d+)?))?\s*(?P<unit>kJ\s*(?:mol[−-]?1|/mol(?:_H2)?|mol-1\s*H2)|eV|wt\s*%|°C|degC)", re.IGNORECASE)
@@ -45,13 +45,14 @@ def matching_claimed_numeric(quote: str, value: object, unit: object) -> Numeric
         return None
     for match in NUMBER.finditer(quote):
         parsed = numeric_parse_from_match(match)
-        if parsed.value == claimed_value and parsed.unit == unit:
+        if parsed.value == claimed_value and canonical_unit(parsed.unit) == canonical_unit(unit):
             return parsed
     return None
 
 
 def convert_energy(value: float, unit: str, target_unit: str) -> float:
     """Explicit per-H2 conversion; Pint normalizes the molar quantity first."""
+    unit, target_unit = canonical_unit(unit), canonical_unit(target_unit)
     if unit == target_unit:
         return value
     if unit == "kJ/mol_H2" and target_unit == "eV":
@@ -107,7 +108,7 @@ def validate_span(chunk_text: str, quote: str) -> bool:
 
 def numeric_value_for_dedup(fields: dict[str, Any]) -> tuple[float, str] | None:
     try:
-        return float(fields["value"]), str(fields["unit"])
+        return float(fields["value"]), canonical_unit(fields["unit"])
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -160,6 +161,8 @@ async def create_agent_claim(session: AsyncSession, project_id: str, source_id: 
     property_id = canonical_property(fields.get("property"))
     if property_id:
         fields["property"] = property_id
+        if fields.get("unit") is not None:
+            fields["unit"] = canonical_unit(fields["unit"], property_id)
     elif fields.get("property"):
         fields["property"] = UNMAPPABLE
         flags.append("property_unmappable")

@@ -1,7 +1,7 @@
 import pytest
 
 from server.domain.graph.service import apply_transform, canonical_material, canonical_property, comparable_values
-from server.domain.ontology import comparable_property_ids, comparison_transform, conditions_are_compatible, conflict_noise_floor, unit_is_compatible
+from server.domain.ontology import canonical_unit, comparable_property_ids, comparison_transform, conditions_are_compatible, conflict_noise_floor, unit_is_compatible
 
 
 def test_material_aliases_resolve_deterministically() -> None:
@@ -19,6 +19,16 @@ def test_property_aliases_and_units_resolve_against_the_pack() -> None:
     assert not unit_is_compatible("gravimetric_capacity", "degC")
     assert canonical_property({"property": "absorbed capacity"}) == "absorbed_hydrogen_capacity"
     assert canonical_property({"property": "total storage capacity"}) == "total_hydrogen_storage_capacity"
+
+
+def test_pack_unit_aliases_normalize_before_property_and_conflict_comparisons() -> None:
+    aliases = ["kJ/mol.H2", "kJ/mol H2", "kJ·mol−1 H2"]
+
+    for alias in aliases:
+        assert canonical_unit(alias) == "kJ/mol_H2"
+        assert canonical_unit(alias, "formation_enthalpy") == "kJ/mol_H2"
+        assert unit_is_compatible("formation_enthalpy", alias)
+        assert comparable_values((-52.77, alias, None), (78.45, "kJ/mol_H2", None)) is not None
 
 
 def test_conflicts_require_identical_structured_conditions() -> None:

@@ -19,6 +19,14 @@ def test_supporting_quote_allows_whitespace_normalization_and_keeps_original_off
     assert not validate_span(chunk, "the desorption enthalpy was 75.0 kJ mol−1 H2.")
 
 
+def test_supporting_quote_allows_table_fragment_whitespace() -> None:
+    chunk = "TABLE 4\n\nCompound\tFormation enthalpy\nMg14TiH32 (Ti4+)\t−29.79"
+    quote = "TABLE 4 Compound Formation enthalpy Mg14TiH32 (Ti4+) −29.79"
+
+    assert validate_span(chunk, quote)
+    assert not validate_span(chunk, "TABLE 4 Compound Formation enthalpy Mg14TiH32 (Ti4+) −30.00")
+
+
 def test_same_source_measurement_identity_deduplicates_overlapping_windows() -> None:
     first = {"property": "desorbed_hydrogen_capacity", "value": 3.72, "unit": "wt%", "conditions": {"catalyst": "WS2", "additive": None, "dopant": None, "loading": None, "treatment": "first wording"}}
     duplicate = {**first, "conditions": {**first["conditions"], "treatment": "FIRST   WORDING"}}
@@ -48,6 +56,7 @@ def test_energy_unit_round_trip() -> None:
     electron_volts = convert_energy(96.485332, "kJ/mol_H2", "eV")
     assert electron_volts == pytest.approx(1.0, rel=1e-5)
     assert convert_energy(electron_volts, "eV", "kJ/mol_H2") == pytest.approx(96.485332, rel=1e-5)
+    assert convert_energy(96.485332, "kJ/mol.H2", "e-v") == pytest.approx(1.0, rel=1e-5)
 
 
 def test_span_validation_property_for_generated_contexts() -> None:

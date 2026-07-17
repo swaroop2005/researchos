@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from server.ai.gateway import structured_output
 from server.domain.claims.service import convert_energy, create_trace
+from server.domain.ontology import canonical_unit
 from server.domain.sources.service import emit_event
 from server.infra.db import SessionLocal
 
@@ -41,6 +42,7 @@ def property_name(result: dict[str, Any]) -> str:
 
 
 def normalized_value(value: float, unit: str, target_unit: str) -> float | None:
+    unit, target_unit = canonical_unit(unit), canonical_unit(target_unit)
     if unit == target_unit:
         return value
     if {unit, target_unit} == {"kJ/mol_H2", "eV"}:

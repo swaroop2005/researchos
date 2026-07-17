@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.ai.gateway import structured_output
 from server.domain.claims.service import create_trace
+from server.domain.ontology import canonical_unit
 from server.domain.sources.service import DEV_USER_ID, emit_event
 from server.infra.db import SessionLocal
 
@@ -109,7 +110,7 @@ async def create_plan(session: AsyncSession, project_id: str, hypothesis_id: str
         observable.get("testability") == "template_measurable"
         and observable.get("template_id") == TEMPLATE["id"]
         and observable.get("property") == TEMPLATE["measurable_property"]
-        and observable.get("unit") == TEMPLATE["measurable_unit"]
+        and canonical_unit(observable.get("unit")) == canonical_unit(TEMPLATE["measurable_unit"])
     ):
         raise ValueError("HYPOTHESIS_NOT_CURRENTLY_TESTABLE")
     plan_id = str(uuid.uuid4())

@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.domain.claims.service import convert_energy
-from server.domain.ontology import canonical_property as canonical_property_id, comparable_property_ids, comparison_transform, conditions_are_compatible, conflict_noise_floor
+from server.domain.ontology import canonical_property as canonical_property_id, canonical_unit, comparable_property_ids, comparison_transform, conditions_are_compatible, conflict_noise_floor
 from server.domain.sources.service import emit_event
 
 
@@ -64,7 +64,7 @@ async def entity(session: AsyncSession, project_id: str, entity_type: str, canon
 
 def numeric_value(fields: dict[str, Any]) -> tuple[float, str, float | None] | None:
     try:
-        return float(fields["value"]), str(fields["unit"]), float(fields["uncertainty"]) if fields.get("uncertainty") is not None else None
+        return float(fields["value"]), canonical_unit(fields["unit"]), float(fields["uncertainty"]) if fields.get("uncertainty") is not None else None
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -72,6 +72,7 @@ def numeric_value(fields: dict[str, Any]) -> tuple[float, str, float | None] | N
 def comparable_values(left: tuple[float, str, float | None], right: tuple[float, str, float | None]) -> tuple[float, float, float | None, float | None] | None:
     value_a, unit_a, uncertainty_a = left
     value_b, unit_b, uncertainty_b = right
+    unit_a, unit_b = canonical_unit(unit_a), canonical_unit(unit_b)
     if unit_a != unit_b:
         if {unit_a, unit_b} == {"kJ/mol_H2", "eV"}:
             value_b = convert_energy(value_b, unit_b, unit_a)

@@ -33,13 +33,34 @@ def canonical_property(value: object) -> str | None:
     return PROPERTY_ALIASES.get(normalize_property_name(value))
 
 
+def normalize_unit_token(value: object) -> str:
+    """Compare unit spellings without treating typography as scientific meaning."""
+    normalized = str(value).strip().casefold().translate(str.maketrans({"₂": "2", "−": "-", "–": "-", "·": " ", "⋅": " "}))
+    return re.sub(r"[\s._/\-]+", "", normalized)
+
+
+def canonical_unit(value: object, property_id: str | None = None) -> str:
+    """Resolve a pack-declared unit alias to its canonical display/storage form."""
+    if value is None:
+        return ""
+    token = normalize_unit_token(value)
+    details = [PROPERTIES[property_id]] if property_id in PROPERTIES else PROPERTIES.values()
+    for item in details:
+        expected = str(item["unit"])
+        if token in {normalize_unit_token(alias) for alias in [expected, *item.get("unit_aliases", [])]}:
+            return expected
+    if property_id in PROPERTIES:
+        return canonical_unit(value)
+    return str(value)
+
+
 def unit_is_compatible(property_id: str | None, unit: object) -> bool:
     if property_id in {None, UNMAPPABLE} or unit is None:
         return True
     if property_id not in PROPERTIES:
         return False
-    expected = PROPERTIES[property_id]["unit"]
-    actual = str(unit)
+    expected = str(PROPERTIES[property_id]["unit"])
+    actual = canonical_unit(unit)
     if actual == expected:
         return True
     # Energies are explicitly comparable per H2 elsewhere in the service layer.
@@ -96,6 +117,6 @@ def comparison_transform(left_property: str, right_property: str) -> str:
 def conflict_noise_floor(property_id: str, unit: str) -> float:
     """Return the pack's absolute comparison floor in the normalized unit."""
     floor = PROPERTIES.get(property_id, {}).get("noise_floor")
-    if not floor or floor.get("unit") != unit:
+    if not floor or canonical_unit(floor.get("unit")) != canonical_unit(unit):
         return 0.0
     return float(floor["value"])
