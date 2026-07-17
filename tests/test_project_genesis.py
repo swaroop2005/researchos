@@ -28,3 +28,10 @@ def test_literature_suggestions_are_optional_without_openai_key(monkeypatch: pyt
 
     assert response == {"queries": []}
     structured.assert_not_awaited()
+
+
+def test_generated_name_preserves_scientific_token_casing_and_marks_truncation() -> None:
+    from server.api.routers.projects import generated_name
+
+    assert generated_name("How can MgH2 be destabilized for practical hydrogen storage?") == "How Can MgH2 Be Destabilized…"
+    assert generated_name("Study Ti substitution") == "Study Ti Substitution"

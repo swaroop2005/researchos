@@ -23,7 +23,14 @@ class ProjectCreate(BaseModel):
 
 def generated_name(question: str) -> str:
     words = question.strip().rstrip("?.!").split()
-    return " ".join(words[:6]).title() or "Untitled Research"
+    title_words = [
+        word
+        if any(character.isdigit() for character in word) or (any(character.islower() for character in word) and any(character.isupper() for character in word))
+        else word.capitalize()
+        for word in words[:5]
+    ]
+    suffix = "…" if len(words) > 5 else ""
+    return " ".join(title_words) + suffix or "Untitled Research"
 
 
 @router.get("/{project_id}")
