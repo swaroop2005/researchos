@@ -119,8 +119,22 @@ async def ingest_source(session: AsyncSession, project_id: str, source_id: str, 
 async def ensure_demo_project(session: AsyncSession) -> str:
     project_id = "00000000-0000-0000-0000-000000000010"
     await session.execute(text("insert into users (id, email, name) values (cast(:id as uuid), :email, :name) on conflict (id) do nothing"), {"id": DEV_USER_ID, "email": "dev@researchos.local", "name": "ResearchOS Dev"})
-    await session.execute(text("""insert into projects (id, name, research_question, domain_pack) values
-       (cast(:id as uuid), 'MgH2 Destabilization', 'How can MgH2 be destabilized for practical hydrogen storage?', 'hydrogen-storage@1.0') on conflict (id) do nothing"""), {"id": project_id})
+    inserted = await session.execute(text("""insert into projects (id, name, research_question, domain_pack) values
+       (cast(:id as uuid), 'MgH2 Destabilization', 'How can MgH2 be destabilized for practical hydrogen storage?', 'hydrogen-storage@1.0')
+       on conflict (id) do nothing returning id::text"""), {"id": project_id})
+    if inserted.scalar_one_or_none():
+        await emit_event(
+            session,
+            project_id,
+            "project.created",
+            f"user:{DEV_USER_ID}",
+            "project",
+            project_id,
+            {
+                "name": "MgH2 Destabilization",
+                "research_question": "How can MgH2 be destabilized for practical hydrogen storage?",
+            },
+        )
     await session.execute(text("insert into memberships (project_id, user_id, role) values (cast(:project_id as uuid), cast(:user_id as uuid), 'owner') on conflict do nothing"), {"project_id": project_id, "user_id": DEV_USER_ID})
     await session.commit()
     return project_id

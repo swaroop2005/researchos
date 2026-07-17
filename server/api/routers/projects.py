@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from server.ai.gateway import structured_output
 from server.domain.claims.service import create_trace
 from server.domain.sources.service import DEV_USER_ID, emit_event
+from server.infra.config import settings
 from server.infra.db import get_session
 
 DEMO_PROJECT_ID = "00000000-0000-0000-0000-000000000010"
@@ -53,6 +54,10 @@ async def suggest_literature_queries(project_id: str, session: AsyncSession = De
     project = (await session.execute(text("select research_question from projects where id=cast(:id as uuid)"), {"id": project_id})).mappings().first()
     if not project:
         raise HTTPException(404, "Project not found")
+    # Suggestions are an optional assist. A fresh clone without credentials must
+    # keep the empty literature state usable rather than surfacing a gateway error.
+    if not settings.openai_api_key:
+        return {"queries": []}
     result = await structured_output(system="Derive 2-3 concise arXiv search queries from the research question. Return only queries; do not invent papers, results, or citations.", user=str(project["research_question"]), schema_name="arxiv_queries", schema=QUERY_SCHEMA, tier="fast", task_label="literature query suggestions")
     trace_id = await create_trace(session, project_id, "librarian", "query_suggestions", "librarian/query_suggestions@v1", result.model, "fast", result.output, {"schema_valid": True}, result.latency_ms, result.tokens_in, result.tokens_out)
     await session.commit()
