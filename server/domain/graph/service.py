@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.domain.claims.service import convert_energy
-from server.domain.ontology import canonical_property as canonical_property_id, comparable_property_ids, comparison_transform, conditions_are_compatible
+from server.domain.ontology import canonical_property as canonical_property_id, comparable_property_ids, comparison_transform, conditions_are_compatible, conflict_noise_floor
 from server.domain.sources.service import emit_event
 
 
@@ -117,6 +117,8 @@ async def match_conflicts(session: AsyncSession, project_id: str, claim_id: str,
         if transformed_prior is None:
             continue
         prior = transformed_prior
+        if abs(current - prior) < conflict_noise_floor(candidate_property, candidate[1]):
+            continue
         relative = abs(current - prior) / max(abs(current), abs(prior), 1e-9)
         sigma_conflict = current_sigma is not None and prior_sigma is not None and abs(current - prior) > 2 * math.sqrt(current_sigma**2 + prior_sigma**2)
         if relative <= 0.15 and not sigma_conflict:

@@ -5,73 +5,91 @@ properties:
     aliases: [desorption enthalpy, dehydrogenation enthalpy, hydrogen desorption enthalpy]
     comparable_with: { formation_enthalpy: negate }
     condition_insensitive_to: [catalyst, loading]
+    noise_floor: { value: 5, unit: kJ/mol_H2 }
   desorption_onset_T:
     unit: degC
     description: Temperature at which hydrogen desorption begins.
     aliases: [desorption onset temperature, onset desorption temperature, onset dehydrogenation temperature, onset hydrogen desorption temperature]
+    noise_floor: { value: 5, unit: degC }
   desorption_peak_T:
     unit: degC
     description: Temperature of the peak hydrogen-desorption rate.
     aliases: [desorption peak temperature, dehydrogenation peak temperature]
+    noise_floor: { value: 5, unit: degC }
   gravimetric_capacity:
     unit: wt%
     description: Hydrogen stored or released as mass percent of the material.
     aliases: [gravimetric capacity, reversible hydrogen capacity]
+    noise_floor: { value: 0.5, unit: wt% }
   absorbed_hydrogen_capacity:
     unit: wt%
     description: Hydrogen absorbed by the sample during a stated uptake cycle.
     aliases: [absorbed capacity, absorbed hydrogen capacity, hydrogen absorption capacity, absorption capacity]
+    noise_floor: { value: 0.5, unit: wt% }
   desorbed_hydrogen_capacity:
     unit: wt%
     description: Hydrogen released by the sample during a stated desorption cycle.
     aliases: [desorbed capacity, desorbed hydrogen capacity, hydrogen desorption capacity]
+    noise_floor: { value: 0.5, unit: wt% }
   total_hydrogen_storage_capacity:
     unit: wt%
     description: Total hydrogen-storage capacity of the material, not a single cycle's absorbed amount.
     aliases: [total capacity, total storage capacity, total hydrogen storage capacity, hydrogen storage capacity]
+    noise_floor: { value: 0.5, unit: wt% }
   absorption_enthalpy:
     unit: kJ/mol_H2
     description: Energy change associated with absorbing hydrogen.
     aliases: [absorption enthalpy, hydrogen absorption enthalpy]
+    noise_floor: { value: 5, unit: kJ/mol_H2 }
   absorption_onset_T:
     unit: degC
     description: Temperature at which hydrogen absorption begins.
     aliases: [absorption onset temperature, hydrogenation onset temperature]
+    noise_floor: { value: 5, unit: degC }
   absorption_peak_T:
     unit: degC
     description: Temperature of the peak hydrogen-absorption rate.
     aliases: [absorption peak temperature, hydrogenation peak temperature]
+    noise_floor: { value: 5, unit: degC }
   activation_energy:
     unit: kJ/mol_H2
     description: Kinetic activation barrier for hydrogen release or uptake.
     aliases: [activation energy, kinetic barrier]
+    noise_floor: { value: 5, unit: kJ/mol_H2 }
   substitution_energy:
     unit: eV
     description: Computed energy cost of replacing one atom in the host lattice.
     aliases: [substitution energy, dopant substitution energy]
+    noise_floor: { value: 0.05, unit: eV }
   formation_enthalpy:
     unit: kJ/mol_H2
     description: Enthalpy of forming the hydride from its constituents.
     aliases: [formation enthalpy, hydride formation enthalpy]
     comparable_with: { desorption_enthalpy: negate }
     condition_insensitive_to: [catalyst, loading]
+    noise_floor: { value: 5, unit: kJ/mol_H2 }
   decomposition_temperature:
     unit: degC
     description: Temperature at which the material decomposes.
     aliases: [decomposition temperature, thermal decomposition temperature]
+    noise_floor: { value: 5, unit: degC }
   cycling_retention:
     unit: wt%
     description: Remaining hydrogen capacity after repeated cycles.
     aliases: [cycling retention, capacity retention]
+    noise_floor: { value: 0.5, unit: wt% }
   desorption_temperature:
     unit: degC
     description: Reported hydrogen-desorption temperature when onset or peak is unspecified.
     aliases: [desorption temperature, dehydrogenation temperature, hydrogen desorption temperature]
+    noise_floor: { value: 5, unit: degC }
   absorption_temperature:
     unit: degC
     description: Reported hydrogen-absorption temperature when onset or peak is unspecified.
     aliases: [absorption temperature, hydrogenation temperature, hydrogen absorption temperature]
+    noise_floor: { value: 5, unit: degC }
   hydrogen_release_rate:
     unit: wt%
     description: Hydrogen released per reported measurement interval when expressed as mass percent.
     aliases: [hydrogen release rate, desorption rate]
+    noise_floor: { value: 0.5, unit: wt% }

@@ -1,7 +1,7 @@
 import pytest
 
 from server.domain.graph.service import apply_transform, canonical_material, canonical_property, comparable_values
-from server.domain.ontology import comparable_property_ids, comparison_transform, conditions_are_compatible, unit_is_compatible
+from server.domain.ontology import comparable_property_ids, comparison_transform, conditions_are_compatible, conflict_noise_floor, unit_is_compatible
 
 
 def test_material_aliases_resolve_deterministically() -> None:
@@ -50,6 +50,12 @@ def test_enthalpy_sign_convention_is_declared_by_the_pack() -> None:
     comparable = comparable_values((78.45, "kJ/mol_H2", None), (-52.77, "kJ/mol_H2", None))
     assert comparable is not None
     assert apply_transform(comparable[1], "negate") == 52.77
+
+
+def test_pack_noise_floors_filter_small_absolute_deltas() -> None:
+    assert conflict_noise_floor("desorbed_hydrogen_capacity", "wt%") == 0.5
+    assert conflict_noise_floor("desorption_onset_T", "degC") == 5
+    assert conflict_noise_floor("desorption_enthalpy", "kJ/mol_H2") == 5
 
 
 def test_energy_claims_are_compared_in_one_unit() -> None:

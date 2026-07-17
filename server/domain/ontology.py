@@ -91,3 +91,11 @@ def comparison_transform(left_property: str, right_property: str) -> str:
     if left_property == right_property:
         return "identity"
     return str(PROPERTIES.get(left_property, {}).get("comparable_with", {}).get(right_property, "incompatible"))
+
+
+def conflict_noise_floor(property_id: str, unit: str) -> float:
+    """Return the pack's absolute comparison floor in the normalized unit."""
+    floor = PROPERTIES.get(property_id, {}).get("noise_floor")
+    if not floor or floor.get("unit") != unit:
+        return 0.0
+    return float(floor["value"])
