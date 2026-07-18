@@ -10,3 +10,4 @@ apps/web/tsconfig.tsbuildinfo
 data/
 # Generated inside the compute image from real MACE bulk relaxations.
 packs/hydrogen-storage/chem_potentials.json
+media/
