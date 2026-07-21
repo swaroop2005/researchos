@@ -41,6 +41,7 @@ async def golden_path(monkeypatch: pytest.MonkeyPatch) -> None:
     project_id = str(uuid.uuid4())
     try:
         async with SessionLocal() as session:
+            await session.execute(text("insert into users (id, email, name) values (cast(:id as uuid), :email, :name) on conflict (id) do nothing"), {"id": "00000000-0000-0000-0000-000000000001", "email": "dev@researchos.local", "name": "ResearchOS Dev"})
             await session.execute(text("insert into projects (id, name, domain_pack) values (cast(:id as uuid), 'Golden path', 'hydrogen-storage@1.0')"), {"id": project_id})
             await session.commit()
 
