@@ -35,7 +35,7 @@ def canonical_property(value: object) -> str | None:
 
 def normalize_unit_token(value: object) -> str:
     """Compare unit spellings without treating typography as scientific meaning."""
-    normalized = str(value).strip().casefold().translate(str.maketrans({ord("₂"): "2", ord("−"): "-", ord("–"): "-", ord("·"): " ", ord("⋅"): " "}))
+    normalized = str(value).strip().casefold().translate(str.maketrans({"₂": "2", "−": "-", "–": "-", "·": " ", "⋅": " "}))  # type: ignore[arg-type]
     return re.sub(r"[\s._/\-]+", "", normalized)
 
 
