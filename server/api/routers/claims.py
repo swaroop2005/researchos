@@ -51,7 +51,7 @@ async def list_claims(project_id: str, source_id: str | None = None, session: As
     for row in rows:
         claim = dict(row)
         fields = dict(claim["fields"])
-        fields["entailment_status"] = {"checked": "check: passed", "failed": "check: not confirmed"}.get(fields.get("entailment_status"), fields.get("entailment_status", "unchecked"))
+        fields["entailment_status"] = {"checked": "check: passed", "failed": "check: not confirmed"}.get(fields.get("entailment_status"), fields.get("entailment_status", "unchecked"))  # type: ignore[arg-type]
         claim["fields"] = fields
         claims.append(claim)
     return {"claims": claims}

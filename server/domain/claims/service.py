@@ -40,7 +40,7 @@ def parse_numeric_quote(quote: str) -> NumericParse | None:
 def matching_claimed_numeric(quote: str, value: object, unit: object) -> NumericParse | None:
     """Find the model-attributed value rather than assuming the quote's first number."""
     try:
-        claimed_value = float(value)
+        claimed_value = float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
     for match in NUMBER.finditer(quote):
