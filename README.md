@@ -8,17 +8,17 @@ The included hydrogen-storage pack runs a real ASE + MACE-MP-0 substitution-ener
 
 ## Why I built this
 
-I come from a chemical engineering background, and for a long time my research looked the same every time: a folder of PDFs, a document full of half-remembered findings, and no real way to see how any of it fit together. When two papers disagreed on a number, I usually noticed weeks later — if at all. And once I reached a conclusion, I couldn't retrace the steps that got me there.
+I come from a chemical engineering background, and for a long time my research looked the same every time: a folder of PDFs, a document full of half-remembered findings, and no real way to see how any of it fit together. When two papers disagreed on a number, I usually noticed weeks later if at all. And once I reached a conclusion, I couldn't retrace the steps that got me there.
 
 Three things I kept wishing for became the three things ResearchOS is built around.
 
-**Everything in one tree.** In the lab you carry a hundred facts about a material in your head — its enthalpy, its capacity, which catalyst shifts which property — and they never live in one place. The knowledge graph puts every claim, material, and property on a single canvas, so a relationship, or a contradiction, becomes something you *see* rather than something you hope to remember. That red dashed edge where a calculated value disagrees with an experiment is the exact thing I used to miss.
+**Everything in one tree.** In the lab you carry a hundred facts about a material in your head its enthalpy, its capacity, which catalyst shifts which property and they never live in one place. The knowledge graph puts every claim, material, and property on a single canvas, so a relationship, or a contradiction, becomes something you *see* rather than something you hope to remember. That red dashed edge where a calculated value disagrees with an experiment is the exact thing I used to miss.
 
-**A replay of my own reasoning.** Research isn't just the answer; it's the path. Because every action here is an event, I can scrub the whole project back to the first question and watch the record rebuild itself — every claim, every verification, every result, with the source behind each one. Nothing gets lost, and I can hand the trail to someone else.
+**A replay of my own reasoning.** Research isn't just the answer; it's the path. Because every action here is an event, I can scrub the whole project back to the first question and watch the record rebuild itself every claim, every verification, every result, with the source behind each one. Nothing gets lost, and I can hand the trail to someone else.
 
-**Assistance I can actually trust.** I wanted help reading and connecting papers without giving up judgment. So the AI only ever *proposes* — shown in amber — and nothing counts until I check it against the exact quote and it turns green. The human stays in the loop, every claim carries accountability, and the model's speed serves my scrutiny instead of replacing it.
+**Assistance I can actually trust.** I wanted help reading and connecting papers without giving up judgment. So the AI only ever *proposes* shown in amber and nothing counts until I check it against the exact quote and it turns green. The human stays in the loop, every claim carries accountability, and the model's speed serves my scrutiny instead of replacing it.
 
-ResearchOS is the tool I wanted while doing the work: one place where the evidence, the reasoning, and the history stay together — and show their work.
+ResearchOS is the tool I wanted while doing the work: one place where the evidence, the reasoning, and the history stay together and show their work.
 
 ## Architecture
 
